@@ -209,7 +209,20 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		pkg := &(*data)[0]
 		vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
 		s.layout.GetDetails().SetContent(pkg, vulns)
-	} else if len(*data) == 0 {
+	} else if len(*data) > 0 {
+		// The table was rebuilt in place (new sort order, refresh after an
+		// install or removal): the selected row may now hold another package,
+		// or be past the end of a shorter list. Keep the selection on a valid
+		// row and show the package that i/r/u will act on.
+		row, _ := s.layout.GetTable().View().GetSelection()
+		if row < 1 || row > len(*data) {
+			row = max(1, min(row, len(*data)))
+			s.layout.GetTable().View().Select(row, 0)
+		}
+		pkg := &(*data)[row-1]
+		vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
+		s.layout.GetDetails().SetContent(pkg, vulns)
+	} else {
 		s.layout.GetDetails().SetContent(nil, nil)
 	}
 

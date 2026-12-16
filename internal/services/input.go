@@ -32,6 +32,19 @@ type InputAction struct {
 	HideFromLegend bool // If true, this action won't appear in the legend bar
 }
 
+// matches reports whether a key event triggers this action. Rune bindings ignore
+// Alt/Ctrl/Meta combinations (Shift is allowed, e.g. "F"), so an unbound combo
+// like Alt+x does not fall through to some other action.
+func (a *InputAction) matches(event *tcell.EventKey) bool {
+	if a.Key != event.Key() {
+		return false
+	}
+	if a.Key != tcell.KeyRune {
+		return true
+	}
+	return a.Rune == event.Rune() && event.Modifiers()&(tcell.ModAlt|tcell.ModCtrl|tcell.ModMeta) == 0
+}
+
 // InputServiceInterface defines the interface for handling user input actions.
 type InputServiceInterface interface {
 	HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKey
@@ -217,16 +230,9 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 	}
 
 	for _, input := range s.keyActions {
-		if event.Modifiers() == tcell.ModNone && input.Key == event.Key() && input.Rune == event.Rune() { // Check Rune
-			if input.Action != nil {
-				input.Action()
-				return nil
-			}
-		} else if event.Modifiers() != tcell.ModNone && input.Key == event.Key() { // Check Key only
-			if input.Action != nil {
-				input.Action()
-				return nil
-			}
+		if input.Action != nil && input.matches(event) {
+			input.Action()
+			return nil
 		}
 	}
 

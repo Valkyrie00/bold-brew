@@ -250,11 +250,15 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		s.layout.GetDetails().SetContent(nil, nil)
 	}
 
-	// Update the filter counter
+	s.updateCounter()
+}
+
+// updateCounter refreshes the total, filtered and selected counters next to the search field.
+func (s *AppService) updateCounter() {
 	// In Brewfile mode, show total Brewfile packages instead of all packages
 	totalCount := len(*s.packages)
 	if s.IsBrewfileMode() {
 		totalCount = len(*s.brewfilePackages)
 	}
-	s.layout.GetSearch().UpdateCounter(totalCount, len(*s.filteredPackages))
+	s.layout.GetSearch().UpdateCounter(totalCount, len(*s.filteredPackages), len(s.selected))
 }

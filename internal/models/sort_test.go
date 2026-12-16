@@ -10,6 +10,7 @@ func TestSortMode_String(t *testing.T) {
 		{SortNone, "None"},
 		{SortByDownloads, "Downloads"},
 		{SortByName, "Name"},
+		{SortByType, "Type"},
 	}
 
 	for _, tt := range tests {
@@ -26,7 +27,8 @@ func TestSortMode_Next(t *testing.T) {
 	}{
 		{SortNone, SortByDownloads},
 		{SortByDownloads, SortByName},
-		{SortByName, SortNone},
+		{SortByName, SortByType},
+		{SortByType, SortNone},
 	}
 
 	for _, tt := range tests {

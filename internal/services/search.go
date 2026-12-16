@@ -3,6 +3,7 @@ package services
 import (
 	"bbrew/internal/models"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,7 +27,8 @@ func (s *AppService) search(searchText string, scrollToTop bool) {
 	sourceList = s.applyFilter(sourceList)
 
 	if searchText == "" {
-		filteredList = *sourceList
+		// Copy so that sorting does not reorder the source list
+		filteredList = slices.Clone(*sourceList)
 	} else {
 		searchTextLower := strings.ToLower(searchText)
 		for _, info := range *sourceList {
@@ -56,6 +58,13 @@ func (s *AppService) applySortOrder(list []models.Package) {
 		})
 	case models.SortByName:
 		sort.Slice(list, func(i, j int) bool {
+			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+		})
+	case models.SortByType:
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].Type != list[j].Type {
+				return list[i].Type < list[j].Type
+			}
 			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 		})
 	default: // SortNone - no sorting
@@ -137,6 +146,8 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 
 	headers := [5]string{"Type", "Name", "Version", "Description", "Downloads"}
 	switch s.activeSort {
+	case models.SortByType:
+		headers[0] += " ▼"
 	case models.SortByName:
 		headers[1] += " ▼"
 	case models.SortByDownloads:

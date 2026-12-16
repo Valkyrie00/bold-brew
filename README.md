@@ -135,7 +135,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 | `l` | Toggle leaves |
 | `c` | Toggle casks |
 | `F` | Toggle formulae |
-| `s` | Cycle sort (None → Downloads → Name) |
+| `s` | Cycle sort (None → Downloads → Name → Type) |
 
 ### Package Operations
 
@@ -145,6 +145,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 | `u` | Update selected |
 | `r` | Remove selected |
 | `v` | Vulnerability scan |
+| `h` | Open package homepage |
 | `e` | Export to ~/Brewfile |
 | `Ctrl+U` | Update all outdated |
 

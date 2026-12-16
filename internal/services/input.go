@@ -108,7 +108,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	}
 	s.ActionOpenHomepage = &InputAction{
 		Key: tcell.KeyRune, Rune: 'h', KeySlug: "h", Name: "Homepage",
-		Action: s.handleOpenHomepageEvent,
+		Action: s.handleOpenHomepageEvent, HideFromLegend: true,
 	}
 	s.ActionExport = &InputAction{
 		Key: tcell.KeyRune, Rune: 'e', KeySlug: "e", Name: "Export",

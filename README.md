@@ -84,6 +84,14 @@ Install Homebrew + Bold Brew with a single command:
 brew install bbrew
 ```
 
+> [!WARNING]
+> **The `valkyrie00/bbrew` tap is deprecated.** Bold Brew is available in the official `homebrew/core` and the tap no longer receives updates.
+> If you installed via `brew install valkyrie00/bbrew/bbrew`, run `brew update` and Homebrew will migrate you to the core formula automatically. To migrate manually:
+>
+> ```sh
+> brew uninstall valkyrie00/bbrew/bbrew && brew untap valkyrie00/bbrew && brew install bbrew
+> ```
+
 ### Manual Download
 
 Grab the latest binary from the [releases page](https://github.com/Valkyrie00/bold-brew/releases).

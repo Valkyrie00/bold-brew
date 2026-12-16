@@ -47,5 +47,4 @@ jobs:
           version: "~> v2"
           args: release --clean
         env:
-          GITHUB_TOKEN: ${{ secrets.GORELEASE }}
-          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.GORELEASE }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

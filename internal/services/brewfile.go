@@ -380,7 +380,12 @@ func (s *AppService) fetchTapPackages(packages []models.Package) []models.Packag
 
 	var missing []models.Package
 	for _, pkg := range tapPackages {
-		if _, exists := existingPackages[pkg.Name]; !exists {
+		// Match on the full name: a tap formula can share its short name with a core one.
+		key := pkg.FullName
+		if key == "" {
+			key = pkg.Name
+		}
+		if _, exists := existingPackages[key]; !exists {
 			missing = append(missing, pkg)
 		}
 	}

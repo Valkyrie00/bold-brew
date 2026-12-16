@@ -66,6 +66,7 @@ type InputService struct {
 	ActionHelp            *InputAction
 	ActionBack            *InputAction
 	ActionQuit            *InputAction
+	ActionToggleSelection *InputAction
 }
 
 var NewInputService = func(appService *AppService, brewService BrewServiceInterface, flatpakService FlatpakServiceInterface) InputServiceInterface {
@@ -74,6 +75,11 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		layout:         appService.GetLayout(),
 		brewService:    brewService,
 		flatpakService: flatpakService,
+	}
+
+	s.ActionToggleSelection = &InputAction{
+		Key: tcell.KeyRune, Rune: ' ', KeySlug: "space", Name: "Select",
+		Action: s.handleToggleSelectionEvent, HideFromLegend: true,
 	}
 
 	// Initialize actions with key bindings and handlers
@@ -156,7 +162,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae,
 		s.ActionSort, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
-		s.ActionBack, s.ActionQuit,
+		s.ActionBack, s.ActionQuit, s.ActionToggleSelection,
 	}
 
 	// Convert keyActions to legend entries
@@ -200,6 +206,11 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 		return event
 	}
 
+	// Space only toggles selection in the table; elsewhere (e.g. modals) it keeps its default behavior.
+	if event.Key() == tcell.KeyRune && event.Rune() == ' ' && !s.layout.GetTable().View().HasFocus() {
+		return event
+	}
+
 	for _, input := range s.keyActions {
 		if event.Modifiers() == tcell.ModNone && input.Key == event.Key() && input.Rune == event.Rune() { // Check Rune
 			if input.Action != nil {
@@ -219,6 +230,7 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 
 // handleBack is called when the user presses the back key (Esc).
 func (s *InputService) handleBack() {
+	s.appService.clearSelection()
 	s.appService.GetApp().SetRoot(s.layout.Root(), true)
 	s.appService.GetApp().SetFocus(s.layout.GetTable().View())
 }
@@ -432,6 +444,11 @@ func (s *InputService) closeModal() {
 
 // handleInstallPackageEvent is called when the user presses the installation key (i).
 func (s *InputService) handleInstallPackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedInstall()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -444,15 +461,7 @@ func (s *InputService) handleInstallPackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Installing %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.InstallPackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						err = s.appService.masService.InstallApp(info, s.outputWriter())
-					default:
-						err = s.brewService.InstallPackage(info, s.outputWriter())
-					}
+					err := s.installPackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -471,6 +480,11 @@ func (s *InputService) handleInstallPackageEvent() {
 
 // handleRemovePackageEvent is called when the user presses the removal key (r).
 func (s *InputService) handleRemovePackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedRemove()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -483,15 +497,7 @@ func (s *InputService) handleRemovePackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Removing %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.RemovePackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						err = s.appService.masService.RemoveApp(info, s.outputWriter())
-					default:
-						err = s.brewService.RemovePackage(info, s.outputWriter())
-					}
+					err := s.removePackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -510,6 +516,11 @@ func (s *InputService) handleRemovePackageEvent() {
 
 // handleUpdatePackageEvent is called when the user presses the update key (u).
 func (s *InputService) handleUpdatePackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedUpdate()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -522,16 +533,7 @@ func (s *InputService) handleUpdatePackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Updating %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.UpdatePackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						// MAS apps are updated through the App Store; no CLI update supported
-						err = nil
-					default:
-						err = s.brewService.UpdatePackage(info, s.outputWriter())
-					}
+					err := s.updatePackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -621,16 +623,22 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 	message := fmt.Sprintf("%s all packages from Brewfile?\n\nTotal: %d packages\nTo process: %d",
 		op.actionVerb, len(packages), actionable)
 
+	s.runBatch(packages, op, message)
+}
+
+// runBatch asks for confirmation and then applies op to each package in order.
+func (s *InputService) runBatch(packages []models.Package, op batchOperation, message string) {
 	s.showModal(message, func() {
 		s.closeModal()
 		s.layout.GetOutput().Clear()
 		go func() {
 			current := 0
+			failed := 0
 			total := len(packages)
 
 			for _, pkg := range packages {
 				current++
-				pkgName := pkg.Name // Capture for closures
+				pkgName := pkg.Label() // Capture for closures
 
 				if op.skipCondition(pkg) {
 					s.appService.app.QueueUpdateDraw(func() {
@@ -646,6 +654,7 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 				})
 
 				if err := op.execute(pkg); err != nil {
+					failed++
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowError(fmt.Sprintf("[%d/%d] Failed to process %s", current, total, pkgName))
 						fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] Failed to process %s: %v\n", pkgName, err)
@@ -659,6 +668,10 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 			}
 
 			s.appService.app.QueueUpdateDraw(func() {
+				if failed > 0 {
+					s.layout.GetNotifier().ShowError(fmt.Sprintf("Completed with %d failure(s) out of %d packages", failed, total))
+					return
+				}
 				s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Completed! Processed %d packages", total))
 			})
 			s.appService.forceRefreshResults()
@@ -673,16 +686,7 @@ func (s *InputService) handleInstallAllPackagesEvent() {
 		actionTag:     "INSTALL",
 		skipCondition: func(pkg models.Package) bool { return pkg.LocallyInstalled },
 		skipReason:    "already installed",
-		execute: func(pkg models.Package) error {
-			switch pkg.Type {
-			case models.PackageTypeFlatpak:
-				return s.flatpakService.InstallPackage(pkg, s.outputWriter())
-			case models.PackageTypeMas:
-				return s.appService.masService.InstallApp(pkg, s.outputWriter())
-			default:
-				return s.brewService.InstallPackage(pkg, s.outputWriter())
-			}
-		},
+		execute:       s.installPackage,
 	})
 }
 
@@ -693,15 +697,6 @@ func (s *InputService) handleRemoveAllPackagesEvent() {
 		actionTag:     "REMOVE",
 		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
 		skipReason:    "not installed",
-		execute: func(pkg models.Package) error {
-			switch pkg.Type {
-			case models.PackageTypeFlatpak:
-				return s.flatpakService.RemovePackage(pkg, s.outputWriter())
-			case models.PackageTypeMas:
-				return s.appService.masService.RemoveApp(pkg, s.outputWriter())
-			default:
-				return s.brewService.RemovePackage(pkg, s.outputWriter())
-			}
-		},
+		execute:       s.removePackage,
 	})
 }

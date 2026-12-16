@@ -200,6 +200,9 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		s.layout.GetTable().View().SetCell(i+1, 2, versionCell.SetExpansion(0))
 		s.layout.GetTable().View().SetCell(i+1, 3, tview.NewTableCell(desc).SetSelectable(true).SetExpansion(1))
 		s.layout.GetTable().View().SetCell(i+1, 4, downloadsCell.SetExpansion(0))
+		if s.isSelected(info) {
+			s.layout.GetTable().HighlightRow(i+1, true)
+		}
 	}
 
 	// Update the details view with the first item in the list

@@ -88,7 +88,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatSection("NAVIGATION"))
 	sb.WriteString(h.formatKey("↑/↓, j/k", "Navigate list"))
 	sb.WriteString(h.formatKey("/", "Focus search"))
-	sb.WriteString(h.formatKey("Esc", "Back to table"))
+	sb.WriteString(h.formatKey("Esc", "Back / clear selection"))
 	sb.WriteString(h.formatKey("q", "Quit"))
 	sb.WriteString("\n")
 
@@ -104,6 +104,7 @@ func (h *HelpScreen) buildHelpContent() string {
 
 	// Actions section
 	sb.WriteString(h.formatSection("ACTIONS"))
+	sb.WriteString(h.formatKey("Space", "Select/unselect (bulk i/u/r)"))
 	sb.WriteString(h.formatKey("i", "Install selected"))
 	sb.WriteString(h.formatKey("u", "Update selected"))
 	sb.WriteString(h.formatKey("r", "Remove selected"))

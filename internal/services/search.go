@@ -13,6 +13,13 @@ import (
 
 // search filters the packages based on the search text and the current filter state.
 func (s *AppService) search(searchText string, scrollToTop bool) {
+	*s.filteredPackages = s.filterPackages(searchText)
+	s.setResults(s.filteredPackages, scrollToTop)
+}
+
+// filterPackages returns the packages matching the active filter and search text,
+// ordered by the active sort mode. The source list is never modified.
+func (s *AppService) filterPackages(searchText string) []models.Package {
 	var filteredList []models.Package
 	uniquePackages := make(map[string]bool)
 
@@ -44,8 +51,24 @@ func (s *AppService) search(searchText string, scrollToTop bool) {
 	}
 
 	s.applySortOrder(filteredList)
-	*s.filteredPackages = filteredList
-	s.setResults(s.filteredPackages, scrollToTop)
+	return filteredList
+}
+
+// typeSortRank returns the group position of a package type for SortByType,
+// matching the order users think of them: formulae, casks, then app stores.
+func typeSortRank(t models.PackageType) int {
+	switch t {
+	case models.PackageTypeFormula:
+		return 0
+	case models.PackageTypeCask:
+		return 1
+	case models.PackageTypeMas:
+		return 2
+	case models.PackageTypeFlatpak:
+		return 3
+	default:
+		return 4
+	}
 }
 
 // applySortOrder sorts the list in place based on the active sort mode.
@@ -62,8 +85,8 @@ func (s *AppService) applySortOrder(list []models.Package) {
 		})
 	case models.SortByType:
 		sort.Slice(list, func(i, j int) bool {
-			if list[i].Type != list[j].Type {
-				return list[i].Type < list[j].Type
+			if ri, rj := typeSortRank(list[i].Type), typeSortRank(list[j].Type); ri != rj {
+				return ri < rj
 			}
 			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
 		})

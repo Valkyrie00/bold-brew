@@ -43,27 +43,6 @@ release:
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Valkyrie00/bold-brew/main/install.sh)"
     ```
 
-brews:
-  - name: bbrew
-    homepage: "https://bold-brew.com"
-    description: "Modern TUI for managing Homebrew packages and casks on macOS and Linux"
-    license: "MIT"
-    url_template: "https://github.com/Valkyrie00/bold-brew/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
-    commit_author:
-      name: goreleaserbot
-      email: bot@goreleaser.com
-    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
-    directory: Formula
-    test: |
-      assert_match "Usage", shell_output("#{bin}/bbrew -h")
-    install: |
-      bin.install "bbrew"
-    repository:
-      owner: Valkyrie00
-      name: homebrew-bbrew
-      branch: main
-      token: "{{ .Env.GITHUB_TOKEN }}"
-
 changelog:
   use: github
   sort: asc

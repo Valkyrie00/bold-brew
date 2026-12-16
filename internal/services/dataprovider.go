@@ -414,7 +414,7 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 			var packages []models.Package
 			if err := json.Unmarshal(data, &packages); err == nil {
 				for _, pkg := range packages {
-					cachedPackages[pkg.Name] = pkg
+					indexPackage(cachedPackages, pkg)
 				}
 			}
 		}
@@ -499,6 +499,15 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 	return result, nil
 }
 
+// indexPackage stores pkg under its short name and its tap-qualified name, since a
+// Brewfile may use either "name" or "user/repo/name".
+func indexPackage(index map[string]models.Package, pkg models.Package) {
+	index[pkg.Name] = pkg
+	if pkg.FullName != "" {
+		index[pkg.FullName] = pkg
+	}
+}
+
 // fetchPackagesInfo retrieves package info via brew info command.
 func (d *DataProvider) fetchPackagesInfo(names []string, isCask bool) map[string]models.Package {
 	result := make(map[string]models.Package)
@@ -534,7 +543,7 @@ func (d *DataProvider) fetchPackagesInfo(names []string, isCask bool) map[string
 			for _, cask := range response.Casks {
 				c := cask
 				pkg := models.NewPackageFromCask(&c)
-				result[c.Token] = pkg
+				indexPackage(result, pkg)
 			}
 		}
 	} else {
@@ -543,7 +552,7 @@ func (d *DataProvider) fetchPackagesInfo(names []string, isCask bool) map[string
 			for _, formula := range formulae {
 				f := formula
 				pkg := models.NewPackageFromFormula(&f)
-				result[f.Name] = pkg
+				indexPackage(result, pkg)
 			}
 		}
 	}

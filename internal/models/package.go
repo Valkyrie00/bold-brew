@@ -15,6 +15,7 @@ type Package struct {
 	// Common fields
 	Name                  string      // Formula.Name or Cask.Token
 	DisplayName           string      // Formula.FullName or Cask.Name[0]
+	FullName              string      // Tap-qualified name (Formula.FullName or Cask.FullToken)
 	Description           string      // desc
 	Homepage              string      // homepage
 	Version               string      // versions.stable or version
@@ -55,6 +56,7 @@ func NewPackageFromFormula(f *Formula) Package {
 	return Package{
 		Name:                  f.Name,
 		DisplayName:           f.FullName,
+		FullName:              f.FullName,
 		Description:           f.Description,
 		Homepage:              f.Homepage,
 		Version:               f.Versions.Stable,
@@ -92,6 +94,7 @@ func NewPackageFromCask(c *Cask) Package {
 	return Package{
 		Name:                  c.Token,
 		DisplayName:           displayName,
+		FullName:              c.FullToken,
 		Description:           c.Description,
 		Homepage:              c.Homepage,
 		Version:               c.Version,

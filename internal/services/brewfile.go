@@ -320,7 +320,7 @@ func (s *AppService) loadBrewfilePackages() error {
 		// Build existing packages map
 		existingPackages := make(map[string]models.Package)
 		for _, pkg := range *s.packages {
-			existingPackages[pkg.Name] = pkg
+			indexPackage(existingPackages, pkg)
 		}
 
 		// Use DataProvider to load tap packages (from cache only at startup, no fetch)
@@ -365,7 +365,7 @@ func (s *AppService) fetchTapPackages() {
 	// Build a map of existing packages for quick lookup
 	existingPackages := make(map[string]models.Package)
 	for _, pkg := range *s.packages {
-		existingPackages[pkg.Name] = pkg
+		indexPackage(existingPackages, pkg)
 	}
 
 	// Use DataProvider to fetch all tap packages (force download to get fresh data)

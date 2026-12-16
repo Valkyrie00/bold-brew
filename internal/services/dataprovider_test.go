@@ -104,3 +104,15 @@ func TestGetFlatpakPackages_Basic(t *testing.T) {
 		t.Errorf("result[0].DisplayName = %q, want %q", result[0].DisplayName, "Spotify")
 	}
 }
+
+func TestIndexPackage(t *testing.T) {
+	index := make(map[string]models.Package)
+	indexPackage(index, models.NewPackageFromFormula(&models.Formula{Name: "widget", FullName: "acme/tools/widget"}))
+	indexPackage(index, models.NewPackageFromCask(&models.Cask{Token: "app", FullToken: "acme/tools/app"}))
+
+	for _, name := range []string{"widget", "acme/tools/widget", "app", "acme/tools/app"} {
+		if _, ok := index[name]; !ok {
+			t.Errorf("package not found by %q", name)
+		}
+	}
+}

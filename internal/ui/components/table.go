@@ -50,3 +50,15 @@ func (t *Table) SetTableHeaders(headers ...string) {
 		})
 	}
 }
+
+// HighlightRow marks or unmarks a row as part of a multi-selection.
+func (t *Table) HighlightRow(row int, highlighted bool) {
+	for col := 0; col < t.view.GetColumnCount(); col++ {
+		cell := t.view.GetCell(row, col)
+		if highlighted {
+			cell.SetBackgroundColor(tcell.ColorDarkCyan)
+		} else {
+			cell.SetBackgroundColor(t.theme.DefaultBgColor).SetTransparency(true)
+		}
+	}
+}

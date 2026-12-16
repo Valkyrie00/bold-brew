@@ -2,11 +2,37 @@ package services
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"bbrew/internal/models"
 )
+
+// useTempHome points HOME at a temporary directory, so ExportBrewfile writes
+// there and never touches the developer's own ~/Brewfile. It returns the path
+// the export is expected to use.
+func useTempHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	return filepath.Join(home, "Brewfile")
+}
+
+// exportInTempHome runs ExportBrewfile with HOME set to a temporary directory
+// and fails the test if the file was written anywhere else.
+func exportInTempHome(t *testing.T, s *AppService) string {
+	t.Helper()
+	want := useTempHome(t)
+	path, err := s.ExportBrewfile()
+	if err != nil {
+		t.Fatalf("ExportBrewfile() error: %v", err)
+	}
+	if path != want {
+		t.Fatalf("ExportBrewfile() wrote %s, want %s", path, want)
+	}
+	return path
+}
 
 func TestExportBrewfile(t *testing.T) {
 	packages := []models.Package{
@@ -21,11 +47,7 @@ func TestExportBrewfile(t *testing.T) {
 		packages: &packages,
 	}
 
-	path, err := s.ExportBrewfile()
-	if err != nil {
-		t.Fatalf("ExportBrewfile() error: %v", err)
-	}
-	defer os.Remove(path)
+	path := exportInTempHome(t, s)
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -88,11 +110,7 @@ func TestExportBrewfile_WithTaps(t *testing.T) {
 		packages: &packages,
 	}
 
-	path, err := s.ExportBrewfile()
-	if err != nil {
-		t.Fatalf("ExportBrewfile() error: %v", err)
-	}
-	defer os.Remove(path)
+	path := exportInTempHome(t, s)
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -107,6 +125,7 @@ func TestExportBrewfile_WithTaps(t *testing.T) {
 }
 
 func TestExportBrewfile_EmptyPackages(t *testing.T) {
+	useTempHome(t)
 	packages := []models.Package{}
 	s := &AppService{
 		packages: &packages,
@@ -119,6 +138,7 @@ func TestExportBrewfile_EmptyPackages(t *testing.T) {
 }
 
 func TestExportBrewfile_NilPackages(t *testing.T) {
+	useTempHome(t)
 	s := &AppService{
 		packages: nil,
 	}
@@ -139,11 +159,7 @@ func TestExportBrewfile_OnlyNonInstalled(t *testing.T) {
 		packages: &packages,
 	}
 
-	path, err := s.ExportBrewfile()
-	if err != nil {
-		t.Fatalf("ExportBrewfile() error: %v", err)
-	}
-	defer os.Remove(path)
+	path := exportInTempHome(t, s)
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -155,3 +171,4 @@ func TestExportBrewfile_OnlyNonInstalled(t *testing.T) {
 		t.Error("should not contain any brew entries for non-installed packages")
 	}
 }
+

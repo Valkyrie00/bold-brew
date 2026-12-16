@@ -18,7 +18,7 @@ builds:
       - -X 'bbrew/internal/services.AppVersion={{ .Version }}'
 
 archives:
-  - format: tar.gz
+  - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
@@ -31,6 +31,8 @@ release:
     name: bold-brew
   draft: false
   prerelease: auto
+  preflight:
+    fail_on_error: true
   header: |
     ## Bold Brew {{ .Version }}
     

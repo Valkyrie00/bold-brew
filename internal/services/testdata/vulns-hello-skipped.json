@@ -1,0 +1,10 @@
+{
+  "findings": [],
+  "skipped_formulae": [
+    "hello"
+  ],
+  "checked": 0,
+  "complete": false,
+  "outdated_without_sbom": [],
+  "unscanned_formulae": {}
+}

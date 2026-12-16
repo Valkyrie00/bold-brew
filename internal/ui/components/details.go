@@ -315,7 +315,8 @@ func (d *Details) getVulnInfo(vulns []models.Vulnerability) string {
 
 	for _, v := range vulns {
 		sevColor := vulnSeverityColor(v.Severity)
-		fmt.Fprintf(&sb, "  [%s][%s][-] %s\n", sevColor, v.Severity, v.ID)
+		// Escape the brackets, or tview reads "[HIGH]" as a color tag and drops it.
+		fmt.Fprintf(&sb, "  [%s]%s[-] %s\n", sevColor, tview.Escape("["+v.Severity+"]"), v.ID)
 		if v.Summary != "" {
 			fmt.Fprintf(&sb, "    [dim]%s[-]\n", v.Summary)
 		}

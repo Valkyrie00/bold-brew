@@ -3,18 +3,71 @@ package services
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 
 	"bbrew/internal/models"
 )
 
-// vulnResult holds the raw JSON scan result for a single formula.
+// vulnResult holds the raw JSON scan result for a single formula in the older
+// `brew vulns --json` output, which was a JSON array of these.
 type vulnResult struct {
 	Name            string                 `json:"name"`
 	Version         string                 `json:"version"`
 	Vulnerabilities []models.Vulnerability `json:"vulnerabilities"`
+}
+
+// vulnsReport is the `brew vulns --json` output of current Homebrew: an object
+// with the findings plus the formulae it skipped or could not scan.
+type vulnsReport struct {
+	Findings []struct {
+		Formula         string                 `json:"formula"`
+		Vulnerabilities []models.Vulnerability `json:"vulnerabilities"`
+	} `json:"findings"`
+	SkippedFormulae   []string               `json:"skipped_formulae"`
+	UnscannedFormulae map[string]interface{} `json:"unscanned_formulae"`
+	Complete          bool                   `json:"complete"`
+}
+
+// errNotScanned means brew vulns ran but did not scan the package, so there is
+// no result to show (in particular, not "no known vulnerabilities").
+var errNotScanned = errors.New("not scanned")
+
+// parseVulnsJSON reads `brew vulns --json` output for one package. It accepts the
+// current object format and the older array format. It returns errNotScanned
+// when brew vulns skipped the package.
+func parseVulnsJSON(data []byte, name string) ([]models.Vulnerability, error) {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, errors.New("brew vulns returned no JSON output")
+	}
+	vulns := make([]models.Vulnerability, 0)
+
+	var report vulnsReport
+	if err := json.Unmarshal(data, &report); err == nil {
+		for _, f := range report.Findings {
+			vulns = append(vulns, f.Vulnerabilities...)
+		}
+		if len(vulns) > 0 {
+			return vulns, nil
+		}
+		_, unscanned := report.UnscannedFormulae[name]
+		if unscanned || slices.Contains(report.SkippedFormulae, name) || !report.Complete {
+			return nil, errNotScanned
+		}
+		return vulns, nil
+	}
+
+	var results []vulnResult
+	if err := json.Unmarshal(data, &results); err != nil {
+		return nil, fmt.Errorf("unreadable brew vulns output: %w", err)
+	}
+	for _, r := range results {
+		vulns = append(vulns, r.Vulnerabilities...)
+	}
+	return vulns, nil
 }
 
 // VulnsServiceInterface defines the contract for vulnerability scanning.
@@ -91,14 +144,17 @@ func (s *VulnsService) ScanPackage(name string, output io.Writer) ([]models.Vuln
 	jsonCmd.Stdout = &jsonBuf
 	_ = jsonCmd.Run() // best-effort; if this fails we just skip caching
 
-	vulns := make([]models.Vulnerability, 0)
-	if jsonBuf.Len() > 0 {
-		var results []vulnResult
-		if err := json.Unmarshal(jsonBuf.Bytes(), &results); err == nil {
-			for _, r := range results {
-				vulns = append(vulns, r.Vulnerabilities...)
-			}
+	vulns, err := parseVulnsJSON(jsonBuf.Bytes(), name)
+	if err != nil {
+		// Without a result, keep nothing cached: an empty list would show
+		// "No known vulnerabilities" for a package that was never checked.
+		s.mu.Lock()
+		delete(s.cache, name)
+		s.mu.Unlock()
+		if errors.Is(err, errNotScanned) {
+			return nil, fmt.Errorf("brew vulns did not scan %s", name)
 		}
+		return nil, err
 	}
 
 	s.mu.Lock()

@@ -373,6 +373,7 @@ func (s *InputService) handleVulnScanEvent() {
 		s.appService.app.QueueUpdateDraw(func() {
 			if err != nil {
 				s.layout.GetNotifier().ShowError(fmt.Sprintf("Vuln scan failed: %v", err))
+				s.layout.GetDetails().SetContent(&info, nil) // drop any earlier result
 				return
 			}
 

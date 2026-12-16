@@ -105,6 +105,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	// Actions section
 	sb.WriteString(h.formatSection("ACTIONS"))
 	sb.WriteString(h.formatKey("Space", "Select/unselect (bulk i/u/r)"))
+	sb.WriteString(h.formatKey("h", "Open homepage"))
 	sb.WriteString(h.formatKey("i", "Install selected"))
 	sb.WriteString(h.formatKey("u", "Update selected"))
 	sb.WriteString(h.formatKey("r", "Remove selected"))

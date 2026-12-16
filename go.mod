@@ -1,6 +1,6 @@
 module bbrew
 
-go 1.26.5
+go 1.26.12
 
 require (
 	github.com/adrg/xdg v0.5.3

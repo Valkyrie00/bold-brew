@@ -148,8 +148,8 @@ Releases are automated via GoReleaser:
 2. Push the tag: `git push origin v2.4.0`
 3. CI validates (lint + test), then builds and publishes:
    - GitHub Release with binaries (macOS/Linux, amd64/arm64)
-   - Homebrew formula update in `Valkyrie00/homebrew-bbrew`
    - Changelog generated from conventional commits
+4. The `bbrew` formula in `homebrew/core` is bumped automatically by BrewTestBot shortly after the tag is published
 
 ## Tips
 

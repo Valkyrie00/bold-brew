@@ -55,6 +55,7 @@ type InputService struct {
 	ActionFilterCasks     *InputAction
 	ActionFilterFormulae  *InputAction
 	ActionSort            *InputAction
+	ActionOpenHomepage    *InputAction
 	ActionExport          *InputAction
 	ActionVulnScan        *InputAction
 	ActionInstall         *InputAction
@@ -111,6 +112,10 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		Key: tcell.KeyRune, Rune: 's', KeySlug: "s", Name: "Sort",
 		Action: s.handleSortEvent,
 	}
+	s.ActionOpenHomepage = &InputAction{
+		Key: tcell.KeyRune, Rune: 'h', KeySlug: "h", Name: "Homepage",
+		Action: s.handleOpenHomepageEvent, HideFromLegend: true,
+	}
 	s.ActionExport = &InputAction{
 		Key: tcell.KeyRune, Rune: 'e', KeySlug: "e", Name: "Export",
 		Action: s.handleExportEvent,
@@ -160,7 +165,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	s.keyActions = []*InputAction{
 		s.ActionSearch, s.ActionFilterInstalled, s.ActionFilterOutdated,
 		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae,
-		s.ActionSort, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
+		s.ActionSort, s.ActionOpenHomepage, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
 		s.ActionBack, s.ActionQuit, s.ActionToggleSelection,
 	}
@@ -343,10 +348,29 @@ func (s *InputService) handleFilterFormulaeEvent() {
 	s.handleFilterEvent(FilterFormulae)
 }
 
-// handleSortEvent cycles through sort modes (Downloads → Name → Installed).
+// handleSortEvent cycles through sort modes (None → Downloads → Name → Type).
 func (s *InputService) handleSortEvent() {
 	newSort := s.appService.CycleSortMode()
 	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Sort: %s", newSort))
+}
+
+// handleOpenHomepageEvent opens the homepage of the selected package in the default browser.
+func (s *InputService) handleOpenHomepageEvent() {
+	row, _ := s.layout.GetTable().View().GetSelection()
+	if row <= 0 || row-1 >= len(*s.appService.filteredPackages) {
+		return
+	}
+
+	info := (*s.appService.filteredPackages)[row-1]
+	if info.Homepage == "" {
+		s.layout.GetNotifier().ShowWarning("No homepage available for this package")
+		return
+	}
+	if err := openBrowser(info.Homepage); err != nil {
+		s.layout.GetNotifier().ShowError(fmt.Sprintf("Failed to open browser: %v", err))
+		return
+	}
+	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Opening homepage for %s...", info.Label()))
 }
 
 // handleExportEvent exports installed packages to ~/Brewfile.

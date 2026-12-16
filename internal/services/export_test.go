@@ -172,3 +172,54 @@ func TestExportBrewfile_OnlyNonInstalled(t *testing.T) {
 	}
 }
 
+// tapCask returns a cask from a third-party tap as `brew info --json=v2` shows
+// it: full_token is "user/repo/token".
+func tapCask(tap, token string) *models.Cask {
+	return &models.Cask{Token: token, FullToken: tap + "/" + token, Tap: tap}
+}
+
+// A cask from a third-party tap needs its tap in the Brewfile, or
+// `brew bundle` on another machine cannot find it. Core casks (full_token
+// without a slash, tap "homebrew/cask") add no tap line.
+func TestExportBrewfile_TapCask(t *testing.T) {
+	packages := []models.Package{
+		{
+			Name: "framework-tool", Type: models.PackageTypeCask, LocallyInstalled: true,
+			Cask: tapCask("ublue-os/tap", "framework-tool"),
+		},
+		{
+			Name: "firefox", Type: models.PackageTypeCask, LocallyInstalled: true,
+			Cask: &models.Cask{Token: "firefox", FullToken: "firefox", Tap: "homebrew/cask"},
+		},
+		{
+			Name: "terraform", Type: models.PackageTypeFormula, LocallyInstalled: true,
+			Formula: &models.Formula{Name: "terraform", FullName: "hashicorp/tap/terraform"},
+		},
+		{
+			Name: "consul", Type: models.PackageTypeCask, LocallyInstalled: true,
+			Cask: tapCask("hashicorp/tap", "consul"),
+		},
+	}
+	s := &AppService{packages: &packages}
+
+	data, err := os.ReadFile(exportInTempHome(t, s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+
+	for _, want := range []string{`tap "hashicorp/tap"`, `tap "ublue-os/tap"`, `cask "framework-tool"`, `cask "firefox"`} {
+		if !strings.Contains(content, want) {
+			t.Errorf("missing %s in:\n%s", want, content)
+		}
+	}
+	if strings.Contains(content, `tap "homebrew/cask"`) {
+		t.Errorf("core cask added a homebrew/cask tap line:\n%s", content)
+	}
+	if n := strings.Count(content, `tap "hashicorp/tap"`); n != 1 {
+		t.Errorf("hashicorp/tap listed %d times, want once:\n%s", n, content)
+	}
+	if strings.Index(content, `tap "ublue-os/tap"`) > strings.Index(content, `brew "terraform"`) {
+		t.Errorf("tap lines must come before the packages:\n%s", content)
+	}
+}

@@ -16,6 +16,7 @@ type FilterType int
 const (
 	FilterNone FilterType = iota
 	FilterInstalled
+	FilterNotInstalled
 	FilterOutdated
 	FilterLeaves
 	FilterCasks
@@ -50,6 +51,7 @@ type InputService struct {
 	// Actions for each key input
 	ActionSearch          *InputAction
 	ActionFilterInstalled *InputAction
+	ActionNotInstalled    *InputAction
 	ActionFilterOutdated  *InputAction
 	ActionFilterLeaves    *InputAction
 	ActionFilterCasks     *InputAction
@@ -84,6 +86,10 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	s.ActionFilterInstalled = &InputAction{
 		Key: tcell.KeyRune, Rune: 'f', KeySlug: "f", Name: "Installed",
 		Action: s.handleFilterPackagesEvent,
+	}
+	s.ActionNotInstalled = &InputAction{
+		Key: tcell.KeyRune, Rune: 'n', KeySlug: "n", Name: "Not Installed",
+		Action: s.handleFilterNotInstalledEvent, HideFromLegend: true,
 	}
 	s.ActionFilterOutdated = &InputAction{
 		Key: tcell.KeyRune, Rune: 'o', KeySlug: "o", Name: "Outdated",
@@ -152,7 +158,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 
 	// Build keyActions slice (InstallAll/RemoveAll added dynamically in Brewfile mode)
 	s.keyActions = []*InputAction{
-		s.ActionSearch, s.ActionFilterInstalled, s.ActionFilterOutdated,
+		s.ActionSearch, s.ActionFilterInstalled, s.ActionNotInstalled, s.ActionFilterOutdated,
 		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae,
 		s.ActionSort, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
@@ -273,11 +279,12 @@ func (s *InputService) updateFilterUI() {
 		suffix  string
 		keySlug string
 	}{
-		FilterInstalled: {"Installed", s.ActionFilterInstalled.KeySlug},
-		FilterOutdated:  {"Outdated", s.ActionFilterOutdated.KeySlug},
-		FilterLeaves:    {"Leaves", s.ActionFilterLeaves.KeySlug},
-		FilterCasks:     {"Casks", s.ActionFilterCasks.KeySlug},
-		FilterFormulae:  {"Formulae", s.ActionFilterFormulae.KeySlug},
+		FilterInstalled:    {"Installed", s.ActionFilterInstalled.KeySlug},
+		FilterNotInstalled: {"Not Installed", s.ActionNotInstalled.KeySlug},
+		FilterOutdated:     {"Outdated", s.ActionFilterOutdated.KeySlug},
+		FilterLeaves:       {"Leaves", s.ActionFilterLeaves.KeySlug},
+		FilterCasks:        {"Casks", s.ActionFilterCasks.KeySlug},
+		FilterFormulae:     {"Formulae", s.ActionFilterFormulae.KeySlug},
 	}
 
 	baseLabel := "Search"
@@ -306,6 +313,11 @@ func (s *InputService) updateFilterUI() {
 // handleFilterPackagesEvent toggles the filter for installed packages
 func (s *InputService) handleFilterPackagesEvent() {
 	s.handleFilterEvent(FilterInstalled)
+}
+
+// handleFilterNotInstalledEvent toggles the filter for packages that are not installed
+func (s *InputService) handleFilterNotInstalledEvent() {
+	s.handleFilterEvent(FilterNotInstalled)
 }
 
 // handleFilterOutdatedPackagesEvent toggles the filter for outdated packages

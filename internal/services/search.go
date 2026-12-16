@@ -81,6 +81,8 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 		switch s.activeFilter {
 		case FilterInstalled:
 			include = info.LocallyInstalled
+		case FilterNotInstalled:
+			include = !info.LocallyInstalled
 		case FilterOutdated:
 			include = info.LocallyInstalled && info.Outdated
 		case FilterLeaves:

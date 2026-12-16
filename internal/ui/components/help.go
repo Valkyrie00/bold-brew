@@ -95,6 +95,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	// Filters section
 	sb.WriteString(h.formatSection("FILTERS"))
 	sb.WriteString(h.formatKey("f", "Toggle installed"))
+	sb.WriteString(h.formatKey("n", "Toggle not installed"))
 	sb.WriteString(h.formatKey("o", "Toggle outdated"))
 	sb.WriteString(h.formatKey("l", "Toggle leaves"))
 	sb.WriteString(h.formatKey("c", "Toggle casks"))

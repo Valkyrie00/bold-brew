@@ -135,7 +135,10 @@ func (h *HelpScreen) formatKey(key, description string) string {
 	return fmt.Sprintf("  [%s]%-12s[-] %s\n", h.getColorTag(h.theme.WarningColor), key, description)
 }
 
-// getColorTag converts a tcell.Color to a tview color tag
+// getColorTag converts a tcell.Color to a tview color tag.
+// Palette colors keep their name (for example "olive") so the terminal theme
+// decides the shade; a hex tag would force a fixed RGB value, and ColorDefault
+// has no hex value at all.
 func (h *HelpScreen) getColorTag(color tcell.Color) string {
-	return fmt.Sprintf("#%06x", color.Hex())
+	return color.String()
 }

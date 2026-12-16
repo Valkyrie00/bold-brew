@@ -172,7 +172,7 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		case info.Disabled:
 			nameCell.SetTextColor(tcell.ColorRed)
 		case info.Deprecated:
-			nameCell.SetTextColor(tcell.ColorYellow)
+			nameCell.SetTextColor(tcell.ColorOlive)
 		case info.LocallyInstalled:
 			nameCell.SetTextColor(tcell.ColorGreen)
 		}

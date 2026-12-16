@@ -230,7 +230,10 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 
 // handleBack is called when the user presses the back key (Esc).
 func (s *InputService) handleBack() {
-	s.appService.clearSelection()
+	// Esc also closes modals, and cancelling one must keep the selection.
+	if s.layout.GetTable().View().HasFocus() {
+		s.appService.clearSelection()
+	}
 	s.appService.GetApp().SetRoot(s.layout.Root(), true)
 	s.appService.GetApp().SetFocus(s.layout.GetTable().View())
 }

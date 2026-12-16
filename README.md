@@ -133,6 +133,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 
 | Key | Action |
 |-----|--------|
+| `Space` | Select/unselect package for bulk `i`/`u`/`r` (`Esc` clears) |
 | `i` | Install selected |
 | `u` | Update selected |
 | `r` | Remove selected |

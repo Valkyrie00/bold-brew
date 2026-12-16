@@ -133,6 +133,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 | `f` | Toggle installed |
 | `o` | Toggle outdated |
 | `l` | Toggle leaves |
+| `p` | Toggle this OS only (hide packages Homebrew marks as macOS- or Linux-only) |
 | `c` | Toggle casks |
 | `F` | Toggle formulae |
 | `s` | Cycle sort (None → Downloads → Name) |

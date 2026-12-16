@@ -22,8 +22,8 @@ func (s *AppService) search(searchText string, scrollToTop bool) {
 		sourceList = s.brewfilePackages
 	}
 
-	// Apply active filter on the source list
-	sourceList = s.applyFilter(sourceList)
+	// Apply the platform toggle and the active filter on the source list
+	sourceList = s.applyFilter(s.applyPlatformFilter(sourceList))
 
 	if searchText == "" {
 		filteredList = *sourceList
@@ -67,6 +67,33 @@ func (s *AppService) CycleSortMode() models.SortMode {
 	s.activeSort = s.activeSort.Next()
 	s.search(s.layout.GetSearch().Field().GetText(), false)
 	return s.activeSort
+}
+
+// applyPlatformFilter hides packages Homebrew marks as unsupported on this OS
+// when the toggle is on. Installed packages always stay visible.
+func (s *AppService) applyPlatformFilter(sourceList *[]models.Package) *[]models.Package {
+	if !s.hideOtherOS {
+		return sourceList
+	}
+
+	filteredSource := &[]models.Package{}
+	for _, info := range *sourceList {
+		if info.LocallyInstalled || info.SupportsOS(s.goos) {
+			*filteredSource = append(*filteredSource, info)
+		}
+	}
+	return filteredSource
+}
+
+// osDisplayName returns a short name for the OS bbrew runs on.
+func osDisplayName(goos string) string {
+	if goos == "darwin" {
+		return "macOS"
+	}
+	if goos == "linux" {
+		return "Linux"
+	}
+	return goos
 }
 
 // applyFilter filters packages based on the active filter type.

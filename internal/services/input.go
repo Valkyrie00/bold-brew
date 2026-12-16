@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -54,6 +55,7 @@ type InputService struct {
 	ActionFilterLeaves    *InputAction
 	ActionFilterCasks     *InputAction
 	ActionFilterFormulae  *InputAction
+	ActionHideOtherOS     *InputAction
 	ActionSort            *InputAction
 	ActionExport          *InputAction
 	ActionVulnScan        *InputAction
@@ -100,6 +102,10 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	s.ActionFilterFormulae = &InputAction{
 		Key: tcell.KeyRune, Rune: 'F', KeySlug: "F", Name: "Formulae",
 		Action: s.handleFilterFormulaeEvent, HideFromLegend: true,
+	}
+	s.ActionHideOtherOS = &InputAction{
+		Key: tcell.KeyRune, Rune: 'p', KeySlug: "p", Name: "This OS Only",
+		Action: s.handleHideOtherOSEvent, HideFromLegend: true,
 	}
 	s.ActionSort = &InputAction{
 		Key: tcell.KeyRune, Rune: 's', KeySlug: "s", Name: "Sort",
@@ -158,6 +164,8 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
 		s.ActionBack, s.ActionQuit,
 	}
+	// The platform toggle is a filter key without a legend entry.
+	s.keyActions = append(s.keyActions, s.ActionHideOtherOS)
 
 	// Convert keyActions to legend entries
 	s.updateLegendEntries()
@@ -250,6 +258,20 @@ func (s *InputService) handleHelpEvent() {
 	s.appService.GetApp().SetRoot(helpPages, true)
 }
 
+// handleHideOtherOSEvent toggles hiding packages that Homebrew marks as
+// unsupported on this OS (for example macOS-only casks on Linux).
+func (s *InputService) handleHideOtherOSEvent() {
+	s.appService.hideOtherOS = !s.appService.hideOtherOS
+	osName := osDisplayName(s.appService.goos)
+	if s.appService.hideOtherOS {
+		s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Showing only packages for %s", osName))
+	} else {
+		s.layout.GetNotifier().ShowSuccess("Showing packages for all platforms")
+	}
+	s.updateFilterUI()
+	s.appService.search(s.layout.GetSearch().Field().GetText(), true)
+}
+
 // handleFilterEvent toggles the filter for packages based on the provided filter type.
 func (s *InputService) handleFilterEvent(filterType FilterType) {
 	// Toggle: if same filter is active, turn it off; otherwise switch to new filter
@@ -267,6 +289,15 @@ func (s *InputService) handleFilterEvent(filterType FilterType) {
 // updateFilterUI updates the search label and legend based on the current filter state.
 func (s *InputService) updateFilterUI() {
 	s.layout.GetLegend().SetLegend(s.legendEntries, "")
+
+	// Every label below ends in "): "; add the platform toggle to it when on.
+	defer func() {
+		if s.appService.hideOtherOS {
+			field := s.layout.GetSearch().Field()
+			osName := osDisplayName(s.appService.goos)
+			field.SetLabel(strings.TrimSuffix(field.GetLabel(), "): ") + ", " + osName + " only): ")
+		}
+	}()
 
 	// Map filter types to their display config
 	filterConfig := map[FilterType]struct {

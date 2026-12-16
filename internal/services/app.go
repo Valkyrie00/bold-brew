@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -40,6 +41,8 @@ type AppService struct {
 	packages         *[]models.Package
 	filteredPackages *[]models.Package
 	activeFilter     FilterType
+	hideOtherOS      bool   // Hide packages Homebrew marks as unsupported on this OS
+	goos             string // runtime.GOOS, overridable in tests
 	activeSort       models.SortMode
 	brewVersion      string
 
@@ -73,6 +76,7 @@ var NewAppService = func() AppServiceInterface {
 		packages:         new([]models.Package),
 		filteredPackages: new([]models.Package),
 		activeFilter:     FilterNone,
+		goos:             runtime.GOOS,
 		brewVersion:      "-",
 
 		brewfilePath:     "",

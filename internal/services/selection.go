@@ -20,7 +20,10 @@ func selectionKey(pkg models.Package) string {
 
 func (s *AppService) hasSelection() bool { return len(s.selected) > 0 }
 
-func (s *AppService) isSelected(pkg models.Package) bool { return s.selected[selectionKey(pkg)] }
+// isSelected skips building the key when nothing is selected, since it runs for every table row.
+func (s *AppService) isSelected(pkg models.Package) bool {
+	return s.hasSelection() && s.selected[selectionKey(pkg)]
+}
 
 func (s *AppService) toggleSelected(pkg models.Package) {
 	key := selectionKey(pkg)
@@ -43,6 +46,7 @@ func (s *AppService) clearSelection() {
 	for i := range *s.filteredPackages {
 		s.layout.GetTable().HighlightRow(i+1, false)
 	}
+	s.updateCounter()
 }
 
 // selectedPackages returns the selected packages in source list order,
@@ -68,15 +72,22 @@ func (s *AppService) selectedPackages() []models.Package {
 	return result
 }
 
-// handleToggleSelectionEvent toggles the selection of the current row.
+// handleToggleSelectionEvent toggles the selection of the current row and moves
+// the cursor down, so consecutive packages can be selected by pressing Space repeatedly.
 func (s *InputService) handleToggleSelectionEvent() {
-	row, _ := s.layout.GetTable().View().GetSelection()
+	table := s.layout.GetTable().View()
+	row, _ := table.GetSelection()
 	if row <= 0 || row-1 >= len(*s.appService.filteredPackages) {
 		return
 	}
 	pkg := (*s.appService.filteredPackages)[row-1]
 	s.appService.toggleSelected(pkg)
 	s.layout.GetTable().HighlightRow(row, s.appService.isSelected(pkg))
+	s.appService.updateCounter()
+
+	if row < len(*s.appService.filteredPackages) {
+		table.Select(row+1, 0)
+	}
 }
 
 func (s *InputService) installPackage(pkg models.Package) error {

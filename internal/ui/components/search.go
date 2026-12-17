@@ -37,8 +37,12 @@ func (s *Search) SetHandlers(done func(key tcell.Key), changed func(text string)
 	s.field.SetChangedFunc(changed)
 }
 
-func (s *Search) UpdateCounter(total, filtered int) {
-	s.counter.SetText(fmt.Sprintf("Total: %d | Filtered: %d", total, filtered))
+func (s *Search) UpdateCounter(total, filtered, selected int) {
+	text := fmt.Sprintf("Total: %d | Filtered: %d", total, filtered)
+	if selected > 0 {
+		text += fmt.Sprintf(" | Selected: %d", selected)
+	}
+	s.counter.SetText(text)
 }
 
 func (s *Search) Field() *tview.InputField {

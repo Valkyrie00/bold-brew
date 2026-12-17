@@ -53,12 +53,16 @@ func (t *Table) SetTableHeaders(headers ...string) {
 
 // HighlightRow marks or unmarks a row as part of a multi-selection.
 func (t *Table) HighlightRow(row int, highlighted bool) {
+	// The cursor style replaces the cell background, so selected rows get their own
+	// cursor style: reversed selection color, distinct from both states.
+	cursorStyle := tcell.StyleDefault.Foreground(t.theme.SelectionBgColor).Reverse(true).Bold(true)
+
 	for col := 0; col < t.view.GetColumnCount(); col++ {
 		cell := t.view.GetCell(row, col)
 		if highlighted {
-			cell.SetBackgroundColor(tcell.ColorDarkCyan)
+			cell.SetBackgroundColor(t.theme.SelectionBgColor).SetSelectedStyle(cursorStyle)
 		} else {
-			cell.SetBackgroundColor(t.theme.DefaultBgColor).SetTransparency(true)
+			cell.SetBackgroundColor(t.theme.DefaultBgColor).SetTransparency(true).SetSelectedStyle(tcell.StyleDefault)
 		}
 	}
 }

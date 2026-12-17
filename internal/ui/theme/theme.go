@@ -20,6 +20,7 @@ type Theme struct {
 	ModalBgColor     tcell.Color
 	LegendColor      tcell.Color
 	TableHeaderColor tcell.Color
+	SelectionBgColor tcell.Color
 	SearchLabelColor tcell.Color
 
 	// tview global styles (mapped to tview.Styles)
@@ -54,6 +55,7 @@ func NewTheme() *Theme {
 		ModalBgColor:     tcell.ColorDefault,
 		LegendColor:      tcell.ColorDefault,
 		TableHeaderColor: tcell.ColorBlue,
+		SelectionBgColor: tcell.ColorDarkCyan,
 		SearchLabelColor: tcell.ColorPurple,
 
 		// tview global styles - use terminal default colors for better compatibility

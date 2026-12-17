@@ -2,6 +2,8 @@ name: Test Install Script
 
 on:
   push:
+    branches:
+      - '**'
     paths:
       - 'install.sh'
       - '.github/workflows/test-install.yml'
@@ -10,6 +12,9 @@ on:
       - 'install.sh'
       - '.github/workflows/test-install.yml'
   workflow_dispatch: # Allow manual trigger
+
+permissions:
+  contents: read
 
 jobs:
   test-linux:
@@ -56,7 +61,7 @@ jobs:
 
   test-macos-arm:
     name: Test on macOS (Apple Silicon)
-    runs-on: macos-14  # M1 runner
+    runs-on: macos-latest  # Apple Silicon runner
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -42,6 +42,7 @@ type AppService struct {
 	activeFilter     FilterType
 	activeSort       models.SortMode
 	brewVersion      string
+	selected         map[string]bool // Multi-selected packages, see selection.go
 
 	// Brewfile support
 	brewfilePath     string

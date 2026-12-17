@@ -3,7 +3,9 @@ package components
 import (
 	"bbrew/internal/models"
 	"bbrew/internal/ui/theme"
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -313,12 +315,18 @@ func (d *Details) getVulnInfo(vulns []models.Vulnerability) string {
 	}
 	fmt.Fprintf(&sb, ")[-]\n%s\n", separator)
 
-	for _, v := range vulns {
+	// Most severe first; the slice is cached by the vulns service, so sort a copy
+	sorted := slices.Clone(vulns)
+	slices.SortStableFunc(sorted, func(a, b models.Vulnerability) int {
+		return cmp.Compare(vulnSeverityRank(a.Severity), vulnSeverityRank(b.Severity))
+	})
+
+	for _, v := range sorted {
 		sevColor := vulnSeverityColor(v.Severity)
-		// Escape the brackets, or tview reads "[HIGH]" as a color tag and drops it.
-		fmt.Fprintf(&sb, "  [%s]%s[-] %s\n", sevColor, tview.Escape("["+v.Severity+"]"), v.ID)
+		// Escape everything coming from brew vulns, or tview reads "[...]" as a tag and drops it.
+		fmt.Fprintf(&sb, "  [%s]%s[-] %s\n", sevColor, tview.Escape("["+v.Severity+"]"), tview.Escape(v.ID))
 		if v.Summary != "" {
-			fmt.Fprintf(&sb, "    [dim]%s[-]\n", v.Summary)
+			fmt.Fprintf(&sb, "    [dim]%s[-]\n", tview.Escape(v.Summary))
 		}
 	}
 
@@ -331,12 +339,28 @@ func vulnSeverityColor(severity string) string {
 		return "red::b"
 	case "HIGH":
 		return "red"
-	case "MEDIUM":
+	case "MEDIUM", "MODERATE":
 		return "orange"
 	case "LOW":
 		return "yellow"
 	default:
 		return "white"
+	}
+}
+
+// vulnSeverityRank orders findings from most to least severe; unknown severities go last.
+func vulnSeverityRank(severity string) int {
+	switch strings.ToUpper(severity) {
+	case "CRITICAL":
+		return 0
+	case "HIGH":
+		return 1
+	case "MEDIUM", "MODERATE":
+		return 2
+	case "LOW":
+		return 3
+	default:
+		return 4
 	}
 }
 

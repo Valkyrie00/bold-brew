@@ -128,7 +128,7 @@ func (s *AppService) Boot() (err error) {
 
 	// If Brewfile is specified, parse it and filter packages
 	if s.IsBrewfileMode() {
-		if err = s.loadBrewfilePackages(); err != nil {
+		if err = s.loadBrewfilePackages(false); err != nil {
 			return fmt.Errorf("failed to load Brewfile: %v", err)
 		}
 	}
@@ -145,6 +145,10 @@ func (s *AppService) updateHomeBrew() {
 		s.app.QueueUpdateDraw(func() {
 			s.layout.GetNotifier().ShowError("Could not update Homebrew formulae")
 		})
+		// Still replace the Brewfile placeholders with real package details
+		if s.IsBrewfileMode() {
+			s.forceRefreshResults()
+		}
 		return
 	}
 	// Clear loading message and update results

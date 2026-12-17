@@ -135,13 +135,19 @@ func (s *AppService) forceRefreshResults() {
 	_ = s.dataProvider.SetupData(true)
 	newPackages := s.dataProvider.GetPackages()
 
+	// Fetch tap info before locking: "brew info" is slow and the UI reads under this lock
+	var tapPackages []models.Package
+	if s.IsBrewfileMode() {
+		tapPackages = s.fetchTapPackages(*newPackages)
+	}
+
 	// If in Brewfile mode, load tap packages and verify installed status
 	s.mu.Lock()
 	s.packages = newPackages
 
 	if s.IsBrewfileMode() {
-		s.fetchTapPackages()
-		_ = s.loadBrewfilePackages()
+		*s.packages = append(*s.packages, tapPackages...)
+		_ = s.loadBrewfilePackages(true)
 		*s.filteredPackages = *s.brewfilePackages
 	} else {
 		installedCasks := s.dataProvider.FetchInstalledCaskNames()

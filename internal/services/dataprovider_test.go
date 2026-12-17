@@ -104,3 +104,38 @@ func TestGetFlatpakPackages_Basic(t *testing.T) {
 		t.Errorf("result[0].DisplayName = %q, want %q", result[0].DisplayName, "Spotify")
 	}
 }
+
+func TestIndexPackage(t *testing.T) {
+	index := make(map[string]models.Package)
+	indexPackage(index, models.NewPackageFromFormula(&models.Formula{Name: "widget", FullName: "acme/tools/widget"}))
+	indexPackage(index, models.NewPackageFromCask(&models.Cask{Token: "app", FullToken: "acme/tools/app"})) // #nosec G101 -- package token, not a credential
+
+	for _, name := range []string{"widget", "acme/tools/widget", "app", "acme/tools/app"} {
+		if _, ok := index[name]; !ok {
+			t.Errorf("package not found by %q", name)
+		}
+	}
+}
+
+func TestGetCachedTapPackages_Placeholders(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	d := &DataProvider{}
+
+	existing := map[string]models.Package{"git": {Name: "git", Version: "2.0"}}
+	result := d.GetCachedTapPackages([]models.BrewfileEntry{
+		{Name: "git"},
+		{Name: "acme/tools/widget"},
+		{Name: "acme/tools/app", IsCask: true},
+	}, existing)
+
+	if len(result) != 3 {
+		t.Fatalf("got %d packages, want 3: %+v", len(result), result)
+	}
+	types := make(map[string]models.PackageType)
+	for _, pkg := range result {
+		types[pkg.Name] = pkg.Type
+	}
+	if types["acme/tools/widget"] != models.PackageTypeFormula || types["acme/tools/app"] != models.PackageTypeCask {
+		t.Errorf("unexpected placeholders: %+v", result)
+	}
+}

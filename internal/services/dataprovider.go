@@ -53,6 +53,8 @@ type DataProviderInterface interface {
 
 	// Tap packages - gets from cache or fetches via brew info
 	GetTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package, forceRefresh bool) ([]models.Package, error)
+	// Same lookup without running brew: unknown entries are returned as placeholders
+	GetCachedTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package) []models.Package
 
 	// Flatpak packages
 	GetFlatpakPackages(entries []models.BrewfileEntry, installedIDs map[string]bool, metadata map[string]models.Package) ([]models.Package, error)
@@ -396,16 +398,10 @@ func (d *DataProvider) GetCaskAnalytics(forceRefresh bool) (map[string]models.An
 	return result, nil
 }
 
-// GetTapPackages retrieves package info for third-party tap entries.
-// It checks cache first, then fetches missing packages via `brew info`.
-// Results are cached for faster subsequent lookups.
-func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package, forceRefresh bool) ([]models.Package, error) {
-	if len(entries) == 0 {
-		return nil, nil
-	}
-
-	result := make([]models.Package, 0)
-	foundPackages := make(map[string]bool)
+// lookupTapPackages resolves entries from existingPackages and, unless forceRefresh
+// is set, the tap cache. It returns the names that still need to be fetched.
+func lookupTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package, forceRefresh bool) (result []models.Package, missingCasks, missingFormulae []string) {
+	result = make([]models.Package, 0)
 
 	// 1. Get from cache (if not forceRefresh)
 	cachedPackages := make(map[string]models.Package)
@@ -414,7 +410,7 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 			var packages []models.Package
 			if err := json.Unmarshal(data, &packages); err == nil {
 				for _, pkg := range packages {
-					cachedPackages[pkg.Name] = pkg
+					indexPackage(cachedPackages, pkg)
 				}
 			}
 		}
@@ -422,9 +418,6 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 
 	// 2. Collect packages from existingPackages (already loaded from APIs)
 	// and packages from cache, tracking what we still need to fetch
-	var missingCasks []string
-	var missingFormulae []string
-
 	for _, entry := range entries {
 		if entry.IsFlatpak || entry.IsMas {
 			continue
@@ -433,14 +426,12 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 		// Check if already in existingPackages (from API)
 		if pkg, exists := existingPackages[entry.Name]; exists {
 			result = append(result, pkg)
-			foundPackages[entry.Name] = true
 			continue
 		}
 
 		// Check if in cache
 		if pkg, exists := cachedPackages[entry.Name]; exists {
 			result = append(result, pkg)
-			foundPackages[entry.Name] = true
 			continue
 		}
 
@@ -452,6 +443,36 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 		}
 	}
 
+	return result, missingCasks, missingFormulae
+}
+
+// GetCachedTapPackages is the non-blocking variant of GetTapPackages used at startup:
+// it never runs brew or writes the cache, and returns placeholders for unknown entries.
+func (d *DataProvider) GetCachedTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package) []models.Package {
+	result, missingCasks, missingFormulae := lookupTapPackages(entries, existingPackages, false)
+	for _, name := range missingCasks {
+		result = append(result, placeholderPackage(name, models.PackageTypeCask, "Loading package info..."))
+	}
+	for _, name := range missingFormulae {
+		result = append(result, placeholderPackage(name, models.PackageTypeFormula, "Loading package info..."))
+	}
+	return result
+}
+
+func placeholderPackage(name string, pkgType models.PackageType, description string) models.Package {
+	return models.Package{Name: name, DisplayName: name, Description: description, Type: pkgType}
+}
+
+// GetTapPackages retrieves package info for third-party tap entries.
+// It checks cache first, then fetches missing packages via `brew info`.
+// Results are cached for faster subsequent lookups.
+func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPackages map[string]models.Package, forceRefresh bool) ([]models.Package, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+
+	result, missingCasks, missingFormulae := lookupTapPackages(entries, existingPackages, forceRefresh)
+
 	// 3. Fetch missing packages via brew info
 	if len(missingCasks) > 0 {
 		fetched := d.fetchPackagesInfo(missingCasks, true)
@@ -460,12 +481,7 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 				result = append(result, pkg)
 			} else {
 				// Fallback for packages that couldn't be fetched
-				result = append(result, models.Package{
-					Name:        name,
-					DisplayName: name,
-					Description: "(unable to load package info)",
-					Type:        models.PackageTypeCask,
-				})
+				result = append(result, placeholderPackage(name, models.PackageTypeCask, "(unable to load package info)"))
 			}
 		}
 	}
@@ -477,12 +493,7 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 				result = append(result, pkg)
 			} else {
 				// Fallback for packages that couldn't be fetched
-				result = append(result, models.Package{
-					Name:        name,
-					DisplayName: name,
-					Description: "(unable to load package info)",
-					Type:        models.PackageTypeFormula,
-				})
+				result = append(result, placeholderPackage(name, models.PackageTypeFormula, "(unable to load package info)"))
 			}
 		}
 	}
@@ -497,6 +508,15 @@ func (d *DataProvider) GetTapPackages(entries []models.BrewfileEntry, existingPa
 	}
 
 	return result, nil
+}
+
+// indexPackage stores pkg under its short name and its tap-qualified name, since a
+// Brewfile may use either "name" or "user/repo/name".
+func indexPackage(index map[string]models.Package, pkg models.Package) {
+	index[pkg.Name] = pkg
+	if pkg.FullName != "" {
+		index[pkg.FullName] = pkg
+	}
 }
 
 // fetchPackagesInfo retrieves package info via brew info command.
@@ -534,7 +554,7 @@ func (d *DataProvider) fetchPackagesInfo(names []string, isCask bool) map[string
 			for _, cask := range response.Casks {
 				c := cask
 				pkg := models.NewPackageFromCask(&c)
-				result[c.Token] = pkg
+				indexPackage(result, pkg)
 			}
 		}
 	} else {
@@ -543,7 +563,7 @@ func (d *DataProvider) fetchPackagesInfo(names []string, isCask bool) map[string
 			for _, formula := range formulae {
 				f := formula
 				pkg := models.NewPackageFromFormula(&f)
-				result[f.Name] = pkg
+				indexPackage(result, pkg)
 			}
 		}
 	}

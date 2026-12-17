@@ -55,7 +55,7 @@ Bold Brew is the **official Terminal UI** for managing Homebrew in [**Project Bl
 ## Features
 
 ### Package Management
-Manage **Homebrew formulae**, **casks**, **Flatpak**, and **Mac App Store** apps from one interface. Install, update, and remove packages with confirmation dialogs and real-time streaming output.
+Manage **Homebrew formulae**, **casks**, **Flatpak**, and **Mac App Store** apps from one interface. Install, update, and remove packages with confirmation dialogs and real-time streaming output. On Linux with Flatpak installed, the Flathub apps `[P]` are listed next to Homebrew packages, no Brewfile needed.
 
 ### Discovery and Filtering
 Fast search across 15,000+ packages. Filter by installed, outdated, leaves, casks, or formulae. Sort by download popularity or name. See type indicators `[F]` `[C]` `[M]` at a glance.

@@ -93,6 +93,12 @@ func (s *InputService) handleToggleSelectionEvent() {
 func (s *InputService) installPackage(pkg models.Package) error {
 	switch pkg.Type {
 	case models.PackageTypeFlatpak:
+		// Installs go to the user installation, which needs a user-level
+		// flathub remote. Brewfile mode adds it at load; the normal list
+		// may not have it yet.
+		if err := s.flatpakService.EnsureFlathubRemote(s.outputWriter()); err != nil {
+			return err
+		}
 		return s.flatpakService.InstallPackage(pkg, s.outputWriter())
 	case models.PackageTypeMas:
 		return s.appService.masService.InstallApp(pkg, s.outputWriter())

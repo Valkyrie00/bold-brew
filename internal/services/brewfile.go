@@ -205,8 +205,11 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 		return err
 	}
 
-	// Store taps for later installation
-	s.brewfileTaps = result.Taps
+	// Store taps for later installation. Only at startup: fetchTapPackages reads
+	// them without the lock, and the Brewfile is not reloaded while running.
+	if !fetchMissing {
+		s.brewfileTaps = result.Taps
+	}
 
 	// Create a map for quick lookup of Brewfile entries
 	packageMap := make(map[string]models.PackageType)
@@ -337,10 +340,12 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 			if foundPackages[pkg.Name] {
 				continue // Already added
 			}
+			// brew list returns short names, and a placeholder's Name is the full name.
+			shortName := pkg.Name[strings.LastIndex(pkg.Name, "/")+1:]
 			if pkg.Type == models.PackageTypeCask {
-				pkg.LocallyInstalled = installedCasks[pkg.Name]
+				pkg.LocallyInstalled = installedCasks[shortName]
 			} else {
-				pkg.LocallyInstalled = installedFormulae[pkg.Name]
+				pkg.LocallyInstalled = installedFormulae[shortName]
 			}
 			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
 			foundPackages[pkg.Name] = true

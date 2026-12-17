@@ -11,9 +11,10 @@ import (
 const maxListedPackages = 8
 
 // selectionKey identifies a package independently of its row, so a selection
-// survives searching, filtering, sorting and data refreshes.
+// survives searching, filtering, sorting and data refreshes. It uses the
+// brew name, so a Brewfile placeholder keeps its selection once resolved.
 func selectionKey(pkg models.Package) string {
-	return string(pkg.Type) + ":" + pkg.Name
+	return string(pkg.Type) + ":" + pkg.BrewName()
 }
 
 // The selection is only read and written on the UI goroutine.

@@ -46,6 +46,15 @@ func (p *Package) Label() string {
 	return p.Name
 }
 
+// BrewName returns the name to pass to brew: the tap-qualified name when known,
+// so a tap package is never confused with a core one sharing its short name.
+func (p *Package) BrewName() string {
+	if p.FullName != "" {
+		return p.FullName
+	}
+	return p.Name
+}
+
 // NewPackageFromFormula creates a Package from a Formula.
 func NewPackageFromFormula(f *Formula) Package {
 	installedOnRequest := false

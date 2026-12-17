@@ -47,20 +47,18 @@ func (s *AppService) ExportBrewfile() (string, error) {
 			continue
 		}
 
+		// Like `brew bundle dump`, write tap packages by their tap-qualified name, so
+		// one that shares its short name with a core package is not installed from core.
+		name := pkg.BrewName()
 		switch pkg.Type {
 		case models.PackageTypeCask:
-			casks = append(casks, pkg.Name)
-			if pkg.Cask != nil {
-				addTap(pkg.Cask.FullToken)
-			}
+			casks = append(casks, name)
 		case models.PackageTypeFormula:
-			formulae = append(formulae, pkg.Name)
-			if pkg.Formula != nil {
-				addTap(pkg.Formula.FullName)
-			}
+			formulae = append(formulae, name)
 		default:
 			continue
 		}
+		addTap(name)
 	}
 
 	sort.Strings(taps)

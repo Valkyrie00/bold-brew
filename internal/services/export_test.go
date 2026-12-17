@@ -92,18 +92,11 @@ func TestExportBrewfile(t *testing.T) {
 }
 
 func TestExportBrewfile_WithTaps(t *testing.T) {
-	formula := &models.Formula{
-		Name:     "font-fira-code",
-		FullName: "homebrew/cask-fonts/font-fira-code",
-	}
-
 	packages := []models.Package{
-		{
-			Name:             "font-fira-code",
-			Type:             models.PackageTypeFormula,
-			LocallyInstalled: true,
-			Formula:          formula,
-		},
+		installedPkg(models.NewPackageFromFormula(&models.Formula{
+			Name:     "font-fira-code",
+			FullName: "homebrew/cask-fonts/font-fira-code",
+		})),
 	}
 
 	s := &AppService{
@@ -121,6 +114,9 @@ func TestExportBrewfile_WithTaps(t *testing.T) {
 
 	if !strings.Contains(content, `tap "homebrew/cask-fonts"`) {
 		t.Error("missing tap for third-party formula")
+	}
+	if !strings.Contains(content, `brew "homebrew/cask-fonts/font-fira-code"`) {
+		t.Errorf("third-party formula not written by its tap-qualified name:\n%s", content)
 	}
 }
 
@@ -172,10 +168,16 @@ func TestExportBrewfile_OnlyNonInstalled(t *testing.T) {
 	}
 }
 
-// tapCask returns a cask from a third-party tap as `brew info --json=v2` shows
-// it: full_token is "user/repo/token".
-func tapCask(tap, token string) *models.Cask {
-	return &models.Cask{Token: token, FullToken: tap + "/" + token, Tap: tap}
+// installedPkg marks a package built from brew data as installed.
+func installedPkg(pkg models.Package) models.Package {
+	pkg.LocallyInstalled = true
+	return pkg
+}
+
+// tapCask returns an installed cask from a third-party tap as `brew info --json=v2`
+// shows it: full_token is "user/repo/token".
+func tapCask(tap, token string) models.Package {
+	return installedPkg(models.NewPackageFromCask(&models.Cask{Token: token, FullToken: tap + "/" + token, Tap: tap}))
 }
 
 // A cask from a third-party tap needs its tap in the Brewfile, or
@@ -183,22 +185,10 @@ func tapCask(tap, token string) *models.Cask {
 // without a slash, tap "homebrew/cask") add no tap line.
 func TestExportBrewfile_TapCask(t *testing.T) {
 	packages := []models.Package{
-		{
-			Name: "framework-tool", Type: models.PackageTypeCask, LocallyInstalled: true,
-			Cask: tapCask("ublue-os/tap", "framework-tool"),
-		},
-		{
-			Name: "firefox", Type: models.PackageTypeCask, LocallyInstalled: true,
-			Cask: &models.Cask{Token: "firefox", FullToken: "firefox", Tap: "homebrew/cask"},
-		},
-		{
-			Name: "terraform", Type: models.PackageTypeFormula, LocallyInstalled: true,
-			Formula: &models.Formula{Name: "terraform", FullName: "hashicorp/tap/terraform"},
-		},
-		{
-			Name: "consul", Type: models.PackageTypeCask, LocallyInstalled: true,
-			Cask: tapCask("hashicorp/tap", "consul"),
-		},
+		tapCask("ublue-os/tap", "framework-tool"),
+		installedPkg(models.NewPackageFromCask(&models.Cask{Token: "firefox", FullToken: "firefox", Tap: "homebrew/cask"})),
+		installedPkg(models.NewPackageFromFormula(&models.Formula{Name: "terraform", FullName: "hashicorp/tap/terraform"})),
+		tapCask("hashicorp/tap", "consul"),
 	}
 	s := &AppService{packages: &packages}
 
@@ -208,7 +198,11 @@ func TestExportBrewfile_TapCask(t *testing.T) {
 	}
 	content := string(data)
 
-	for _, want := range []string{`tap "hashicorp/tap"`, `tap "ublue-os/tap"`, `cask "framework-tool"`, `cask "firefox"`} {
+	for _, want := range []string{
+		`tap "hashicorp/tap"`, `tap "ublue-os/tap"`,
+		`cask "ublue-os/tap/framework-tool"`, `cask "firefox"`, `cask "hashicorp/tap/consul"`,
+		`brew "hashicorp/tap/terraform"`,
+	} {
 		if !strings.Contains(content, want) {
 			t.Errorf("missing %s in:\n%s", want, content)
 		}
@@ -219,7 +213,39 @@ func TestExportBrewfile_TapCask(t *testing.T) {
 	if n := strings.Count(content, `tap "hashicorp/tap"`); n != 1 {
 		t.Errorf("hashicorp/tap listed %d times, want once:\n%s", n, content)
 	}
-	if strings.Index(content, `tap "ublue-os/tap"`) > strings.Index(content, `brew "terraform"`) {
+	if strings.Index(content, `tap "ublue-os/tap"`) > strings.Index(content, `brew "hashicorp/tap/terraform"`) {
 		t.Errorf("tap lines must come before the packages:\n%s", content)
+	}
+}
+
+// A tap package that shares its short name with a core one must be exported by
+// its tap-qualified name, or `brew bundle` installs the core formula instead.
+// Brewfile placeholders (Name already tap-qualified, no FullName) work the same way.
+func TestExportBrewfile_TapQualifiedNames(t *testing.T) {
+	packages := []models.Package{
+		installedPkg(models.NewPackageFromFormula(&models.Formula{Name: "consul-template", FullName: "consul-template"})),
+		installedPkg(models.NewPackageFromFormula(&models.Formula{Name: "consul-template", FullName: "hashicorp/tap/consul-template"})),
+		{Name: "hashicorp/tap/terraform-ls", Type: models.PackageTypeFormula, LocallyInstalled: true},
+	}
+	s := &AppService{packages: &packages}
+
+	data, err := os.ReadFile(exportInTempHome(t, s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+
+	for _, want := range []string{
+		`tap "hashicorp/tap"`,
+		`brew "consul-template"`,
+		`brew "hashicorp/tap/consul-template"`,
+		`brew "hashicorp/tap/terraform-ls"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("missing %s in:\n%s", want, content)
+		}
+	}
+	if n := strings.Count(content, `tap "hashicorp/tap"`); n != 1 {
+		t.Errorf("hashicorp/tap listed %d times, want once:\n%s", n, content)
 	}
 }

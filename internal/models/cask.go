@@ -16,6 +16,7 @@ type Cask struct {
 	Outdated              bool               `json:"outdated"`
 	AutoUpdates           bool               `json:"auto_updates"` // App updates itself; Homebrew's version lags behind
 	SHA256                string             `json:"sha256"`
+	SupportedPlatforms    []string           `json:"supported_platforms"` // e.g. "sonoma", "x86_64_linux"; empty if unknown
 	Deprecated            bool               `json:"deprecated"`
 	DeprecationDate       interface{}        `json:"deprecation_date"`
 	DeprecationReason     interface{}        `json:"deprecation_reason"`

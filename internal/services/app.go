@@ -232,6 +232,11 @@ func (s *AppService) BuildApp() {
 		s.updateHomeBrew()
 	}()
 
+	// On systems with Flatpak, add the Flathub apps to the list in the background
+	if s.browsesFlatpaks() {
+		go s.addFlatpaksToList()
+	}
+
 	// Set initial results based on mode
 	if s.IsBrewfileMode() {
 		*s.filteredPackages = *s.brewfilePackages // Sync filteredPackages

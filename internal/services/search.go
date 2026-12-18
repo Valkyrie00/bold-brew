@@ -168,6 +168,12 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 
 // forceRefreshResults forces a refresh of the Homebrew formulae and cask data and updates the results in the UI.
 func (s *AppService) forceRefreshResults() {
+	// Read the Flatpak install status before taking the lock: it runs flatpak.
+	var flatpaks []models.Package
+	if s.browsesFlatpaks() {
+		flatpaks = s.loadFlatpakPackages()
+	}
+
 	// Force refresh all data to get up-to-date versions and installed status
 	_ = s.dataProvider.SetupData(true)
 	newPackages := s.dataProvider.GetPackages()
@@ -196,6 +202,9 @@ func (s *AppService) forceRefreshResults() {
 			} else {
 				pkg.LocallyInstalled = installedFormulae[pkg.Name]
 			}
+		}
+		if flatpaks != nil {
+			s.packages = withFlatpaks(*s.packages, flatpaks)
 		}
 		*s.filteredPackages = *s.packages
 	}

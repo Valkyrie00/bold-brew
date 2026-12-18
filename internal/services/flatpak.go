@@ -4,6 +4,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"bbrew/internal/models"
 )
@@ -30,6 +31,19 @@ var NewFlatpakService = func() FlatpakServiceInterface {
 	return &FlatpakService{}
 }
 
+// flatpakCommand creates an exec.Cmd for flatpak that cannot reach the terminal.
+// System-wide operations go through polkit, and without a graphical agent (SSH,
+// a text console, a window manager without an agent) flatpak asks for the password
+// on /dev/tty, which would garble or hang the TUI. Like brewCommand, Setsid detaches
+// the process from the controlling terminal: desktop sessions still get their
+// graphical prompt, and elsewhere polkit denies the action with an error.
+func flatpakCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command("flatpak", args...) // #nosec G204 - fixed binary, callers pass validated arguments
+	cmd.Stdin = nil
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
+
 // IsFlatpakInstalled checks if the flatpak binary exists in the PATH.
 func (s *FlatpakService) IsFlatpakInstalled() bool {
 	_, err := exec.LookPath("flatpak")
@@ -39,13 +53,13 @@ func (s *FlatpakService) IsFlatpakInstalled() bool {
 // EnsureFlathubRemote ensures flathub is available as a user-level remote.
 // Even if flathub exists at system level, --user installs need a user-level remote.
 func (s *FlatpakService) EnsureFlathubRemote(output io.Writer) error {
-	checkCmd := exec.Command("flatpak", "remote-list", "--user")
+	checkCmd := flatpakCommand("remote-list", "--user")
 	checkOutput, err := checkCmd.Output()
 	if err == nil && strings.Contains(string(checkOutput), "flathub") {
 		return nil
 	}
 
-	addCmd := exec.Command("flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
+	addCmd := flatpakCommand("remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
 	return ExecuteCommand(addCmd, output)
 }
 
@@ -54,7 +68,7 @@ func (s *FlatpakService) GetInstalledPackages() (map[string]bool, error) {
 	installed := make(map[string]bool)
 
 	for _, scope := range []string{"--user", "--system"} {
-		cmd := exec.Command("flatpak", "list", scope, "--app", "--columns=application") // #nosec G204 - scope is a hardcoded constant
+		cmd := flatpakCommand("list", scope, "--app", "--columns=application") // #nosec G204 - scope is a hardcoded constant
 		output, err := cmd.Output()
 		if err != nil {
 			continue
@@ -76,7 +90,7 @@ func (s *FlatpakService) GetRemoteMetadata() (map[string]models.Package, error) 
 		return s.cachedMetadata, nil
 	}
 
-	cmd := exec.Command("flatpak", "remote-ls", "--user", "flathub", "--app", "--columns=application,name,version,description")
+	cmd := flatpakCommand("remote-ls", "--user", "flathub", "--app", "--columns=application,name,version,description")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -118,7 +132,7 @@ func (s *FlatpakService) GetRemoteMetadata() (map[string]models.Package, error) 
 
 // InstallPackage installs a Flatpak from Flathub.
 func (s *FlatpakService) InstallPackage(info models.Package, output io.Writer) error {
-	cmd := exec.Command("flatpak", "install", "--user", "-y", "flathub", info.Name) // #nosec G204
+	cmd := flatpakCommand("install", "--user", "-y", "flathub", info.Name) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
@@ -126,26 +140,26 @@ func (s *FlatpakService) InstallPackage(info models.Package, output io.Writer) e
 // Bluefin and Aurora install Flatpaks system-wide, so a fixed --user would
 // fail with "No installed refs found" for most apps.
 func (s *FlatpakService) RemovePackage(info models.Package, output io.Writer) error {
-	cmd := exec.Command("flatpak", flatpakRemoveArgs(info.Name, isUserInstalled(info.Name))...) // #nosec G204
+	cmd := flatpakCommand(flatpakRemoveArgs(info.Name, isUserInstalled(info.Name))...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
 // UpdatePackage updates a Flatpak in every installation it is in.
 func (s *FlatpakService) UpdatePackage(info models.Package, output io.Writer) error {
-	cmd := exec.Command("flatpak", flatpakUpdateArgs(info.Name)...) // #nosec G204
+	cmd := flatpakCommand(flatpakUpdateArgs(info.Name)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
 // UpdateAllPackages updates all Flatpak applications, user and system-wide.
 func (s *FlatpakService) UpdateAllPackages(output io.Writer) error {
-	cmd := exec.Command("flatpak", flatpakUpdateArgs("")...) // #nosec G204
+	cmd := flatpakCommand(flatpakUpdateArgs("")...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
 // isUserInstalled reports whether the app is in the per-user installation.
 // When it is not, it is a system-wide install.
 func isUserInstalled(appID string) bool {
-	return exec.Command("flatpak", "info", "--user", appID).Run() == nil // #nosec G204
+	return flatpakCommand("info", "--user", appID).Run() == nil // #nosec G204
 }
 
 // flatpakRemoveArgs returns the arguments to uninstall appID from the user

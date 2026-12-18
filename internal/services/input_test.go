@@ -85,3 +85,34 @@ func TestIsCurrentRow(t *testing.T) {
 		t.Error("the header row is reported as a package")
 	}
 }
+
+// "P" toggles the Flatpak filter, also when the terminal reports Shift.
+func TestFlatpakFilterKey(t *testing.T) {
+	packages := []models.Package{}
+	layout := ui.NewLayout(theme.NewTheme())
+	app := &AppService{layout: layout, packages: &packages, filteredPackages: &packages, vulnsService: NewVulnsService()}
+	s := NewInputService(app, nil, nil).(*InputService)
+
+	for _, mod := range []tcell.ModMask{tcell.ModNone, tcell.ModShift} {
+		app.activeFilter = FilterNone
+		if s.HandleKeyEventInput(tcell.NewEventKey(tcell.KeyRune, 'P', mod)) != nil {
+			t.Fatalf("P (mod %v) was not handled", mod)
+		}
+		if app.activeFilter != FilterFlatpaks {
+			t.Fatalf("P (mod %v): filter = %v, want FilterFlatpaks", mod, app.activeFilter)
+		}
+	}
+	if got := layout.GetSearch().Field().GetLabel(); got != "Search (Flatpaks): " {
+		t.Errorf("search label = %q, want %q", got, "Search (Flatpaks): ")
+	}
+
+	// Lowercase "p" is the "this OS only" toggle: it must not touch the Flatpak filter.
+	app.goos = "linux"
+	s.HandleKeyEventInput(tcell.NewEventKey(tcell.KeyRune, 'p', tcell.ModNone))
+	if !app.hideOtherOS || app.activeFilter != FilterFlatpaks {
+		t.Errorf("after p: hideOtherOS = %v, filter = %v; want true and still FilterFlatpaks", app.hideOtherOS, app.activeFilter)
+	}
+	if got := layout.GetSearch().Field().GetLabel(); got != "Search (Flatpaks, Linux only): " {
+		t.Errorf("search label = %q, want %q", got, "Search (Flatpaks, Linux only): ")
+	}
+}

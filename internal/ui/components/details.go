@@ -89,7 +89,7 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 
 	// Basic information with status
 	nameLabel := "Name"
-	if pkg.Type == models.PackageTypeMas {
+	if pkg.Type == models.PackageTypeMas || pkg.Type == models.PackageTypeFlatpak {
 		nameLabel = "App ID"
 	}
 	basicInfo := fmt.Sprintf(

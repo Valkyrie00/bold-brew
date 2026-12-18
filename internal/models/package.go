@@ -38,9 +38,10 @@ type Package struct {
 }
 
 // Label returns the best human-readable name for UI display.
-// For MAS packages, Name is the numeric ID so we prefer DisplayName.
+// For MAS and Flatpak packages, Name is an ID (numeric, or reverse-DNS like
+// com.heroicgameslauncher.hgl), so we prefer DisplayName.
 func (p *Package) Label() string {
-	if p.Type == PackageTypeMas && p.DisplayName != "" {
+	if (p.Type == PackageTypeMas || p.Type == PackageTypeFlatpak) && p.DisplayName != "" {
 		return p.DisplayName
 	}
 	return p.Name

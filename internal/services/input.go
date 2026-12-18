@@ -21,6 +21,7 @@ const (
 	FilterLeaves
 	FilterCasks
 	FilterFormulae
+	FilterFlatpaks
 )
 
 // InputAction represents a user action that can be triggered by a key event.
@@ -68,6 +69,7 @@ type InputService struct {
 	ActionFilterLeaves    *InputAction
 	ActionFilterCasks     *InputAction
 	ActionFilterFormulae  *InputAction
+	ActionFilterFlatpaks  *InputAction
 	ActionHideOtherOS     *InputAction
 	ActionSort            *InputAction
 	ActionOpenHomepage    *InputAction
@@ -122,6 +124,10 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	s.ActionFilterFormulae = &InputAction{
 		Key: tcell.KeyRune, Rune: 'F', KeySlug: "F", Name: "Formulae",
 		Action: s.handleFilterFormulaeEvent, HideFromLegend: true,
+	}
+	s.ActionFilterFlatpaks = &InputAction{
+		Key: tcell.KeyRune, Rune: 'P', KeySlug: "P", Name: "Flatpaks",
+		Action: s.handleFilterFlatpaksEvent, HideFromLegend: true,
 	}
 	s.ActionHideOtherOS = &InputAction{
 		Key: tcell.KeyRune, Rune: 'p', KeySlug: "p", Name: "This OS Only",
@@ -183,7 +189,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	// Build keyActions slice (InstallAll/RemoveAll added dynamically in Brewfile mode)
 	s.keyActions = []*InputAction{
 		s.ActionSearch, s.ActionFilterInstalled, s.ActionFilterOutdated,
-		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae,
+		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae, s.ActionFilterFlatpaks,
 		s.ActionSort, s.ActionOpenHomepage, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
 		s.ActionBack, s.ActionQuit, s.ActionToggleSelection,
@@ -335,6 +341,7 @@ func (s *InputService) updateFilterUI() {
 		FilterLeaves:    {"Leaves", s.ActionFilterLeaves.KeySlug},
 		FilterCasks:     {"Casks", s.ActionFilterCasks.KeySlug},
 		FilterFormulae:  {"Formulae", s.ActionFilterFormulae.KeySlug},
+		FilterFlatpaks:  {"Flatpaks", s.ActionFilterFlatpaks.KeySlug},
 	}
 
 	baseLabel := "Search"
@@ -383,6 +390,11 @@ func (s *InputService) handleFilterCasksEvent() {
 // handleFilterFormulaeEvent toggles the filter for formulae packages only
 func (s *InputService) handleFilterFormulaeEvent() {
 	s.handleFilterEvent(FilterFormulae)
+}
+
+// handleFilterFlatpaksEvent toggles the filter for Flatpak apps only
+func (s *InputService) handleFilterFlatpaksEvent() {
+	s.handleFilterEvent(FilterFlatpaks)
 }
 
 // handleSortEvent cycles through sort modes (None → Downloads → Name → Type).

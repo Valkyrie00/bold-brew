@@ -99,6 +99,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatKey("l", "Toggle leaves"))
 	sb.WriteString(h.formatKey("c", "Toggle casks"))
 	sb.WriteString(h.formatKey("F", "Toggle formulae"))
+	sb.WriteString(h.formatKey("P", "Toggle Flatpaks (Linux)"))
 	sb.WriteString(h.formatKey("s", "Cycle sort mode"))
 	sb.WriteString(h.formatKey("p", "Toggle this OS only"))
 	sb.WriteString("\n")

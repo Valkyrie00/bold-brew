@@ -26,7 +26,7 @@ func brewEnv() []string {
 // Setsid places the process in its own session so sudo cannot open /dev/tty,
 // preventing password prompts from hanging the TUI.
 func brewCommand(args ...string) *exec.Cmd {
-	cmd := exec.Command("brew", args...)
+	cmd := exec.Command("brew", args...) // #nosec G204 - fixed binary, args are brew subcommands and package names
 	cmd.Stdin = nil
 	cmd.Env = brewEnv()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -35,7 +35,7 @@ func brewCommand(args ...string) *exec.Cmd {
 
 // brewCommandContext creates a context-aware exec.Cmd for brew with non-interactive settings.
 func brewCommandContext(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "brew", args...)
+	cmd := exec.CommandContext(ctx, "brew", args...) // #nosec G204 - fixed binary, as in brewCommand
 	cmd.Stdin = nil
 	cmd.Env = brewEnv()
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

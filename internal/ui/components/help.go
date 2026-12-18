@@ -34,8 +34,10 @@ func (h *HelpScreen) SetBrewfileMode(enabled bool) {
 	h.isBrewfile = enabled
 }
 
-// Build creates the help screen as an overlay on top of the main content
-func (h *HelpScreen) Build(mainContent tview.Primitive) *tview.Pages {
+// Build creates the help screen as an overlay on top of the main content.
+// While it is open it handles every key itself: the scroll keys move the text
+// (for terminals shorter than the box) and any other key calls onClose.
+func (h *HelpScreen) Build(mainContent tview.Primitive, onClose func()) *tview.Pages {
 	content := h.buildHelpContent()
 
 	textView := tview.NewTextView().
@@ -55,26 +57,72 @@ func (h *HelpScreen) Build(mainContent tview.Primitive) *tview.Pages {
 		SetTitle(" Help ").
 		SetTitleAlign(tview.AlignCenter)
 
-	// Size the box to its content, so new shortcuts never fall off the bottom.
-	boxHeight := helpBoxHeight(content)
-	boxWidth := 55
-
-	// Center the frame in a flex layout
-	centered := tview.NewFlex().
-		AddItem(nil, 0, 1, false).
-		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
-			AddItem(nil, 0, 1, false).
-			AddItem(frame, boxHeight, 0, true).
-			AddItem(nil, 0, 1, false),
-			boxWidth, 0, true).
-		AddItem(nil, 0, 1, false)
+	// Size the box to its content, so new shortcuts never fall off the bottom,
+	// and keep it on screen so short terminals can scroll it.
+	centered := &helpBox{
+		Box:    tview.NewBox(),
+		frame:  frame,
+		width:  55,
+		height: helpBoxHeight(content),
+	}
 
 	// Create pages with main content as background and help as overlay
 	h.pages = tview.NewPages().
 		AddPage("main", mainContent, true, true).
 		AddPage("help", centered, true, true)
 
+	h.pages.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		if isHelpScrollKey(event) {
+			return event // handled by the text view
+		}
+		onClose()
+		return nil
+	})
+
 	return h.pages
+}
+
+// isHelpScrollKey reports whether the key scrolls the help text (tview's
+// TextView handles these) instead of closing it.
+func isHelpScrollKey(event *tcell.EventKey) bool {
+	switch event.Key() {
+	case tcell.KeyUp, tcell.KeyDown, tcell.KeyPgUp, tcell.KeyPgDn, tcell.KeyHome, tcell.KeyEnd:
+		return true
+	case tcell.KeyRune:
+		switch event.Rune() {
+		case 'j', 'k', 'g', 'G':
+			return true
+		}
+	}
+	return false
+}
+
+// helpBox centers the help frame on screen at its preferred size, shrunk to
+// fit the screen. A fixed-size Flex item would overflow a short terminal
+// instead, and the text view, unaware of the clipped rows, could not scroll.
+type helpBox struct {
+	*tview.Box
+	frame         tview.Primitive
+	width, height int
+}
+
+func (b *helpBox) Draw(screen tcell.Screen) {
+	x, y, width, height := b.GetRect()
+	w, h := min(b.width, width), min(b.height, height)
+	b.frame.SetRect(x+(width-w)/2, y+(height-h)/2, w, h)
+	b.frame.Draw(screen)
+}
+
+func (b *helpBox) Focus(delegate func(p tview.Primitive)) { delegate(b.frame) }
+
+func (b *helpBox) HasFocus() bool { return b.frame.HasFocus() }
+
+func (b *helpBox) InputHandler() func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
+	return b.WrapInputHandler(func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
+		if handler := b.frame.InputHandler(); handler != nil {
+			handler(event, setFocus)
+		}
+	})
 }
 
 // helpFrameRows is the space the frame takes around the text: the border
@@ -106,8 +154,8 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatKey("c", "Toggle casks"))
 	sb.WriteString(h.formatKey("F", "Toggle formulae"))
 	sb.WriteString(h.formatKey("P", "Toggle Flatpaks (Linux)"))
-	sb.WriteString(h.formatKey("s", "Cycle sort mode"))
 	sb.WriteString(h.formatKey("p", "Toggle this OS only"))
+	sb.WriteString(h.formatKey("s", "Cycle sort mode"))
 	sb.WriteString("\n")
 
 	// Actions section
@@ -130,7 +178,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	}
 
 	sb.WriteString("\n")
-	fmt.Fprintf(&sb, "[%s]Press any key to close[-]", h.getColorTag(h.theme.LegendColor))
+	fmt.Fprintf(&sb, "[%s]Press any key to close (↑/↓ to scroll)[-]", h.getColorTag(h.theme.LegendColor))
 
 	return sb.String()
 }

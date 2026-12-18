@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"bbrew/internal/models"
 	"bbrew/internal/ui"
@@ -114,5 +115,29 @@ func TestFlatpakFilterKey(t *testing.T) {
 	}
 	if got := layout.GetSearch().Field().GetLabel(); got != "Search (Flatpaks, Linux only): " {
 		t.Errorf("search label = %q, want %q", got, "Search (Flatpaks, Linux only): ")
+	}
+}
+
+// While the help is open, shortcuts must not run behind it: "f" used to toggle
+// the installed filter unseen and "q" quit the app. The keys go to the help,
+// which scrolls or closes.
+func TestShortcutsDoNotRunWhileHelpIsOpen(t *testing.T) {
+	packages := []models.Package{}
+	layout := ui.NewLayout(theme.NewTheme())
+	app := &AppService{app: tview.NewApplication(), layout: layout, packages: &packages, filteredPackages: &packages, vulnsService: NewVulnsService()}
+	s := NewInputService(app, nil, nil).(*InputService)
+
+	s.HandleKeyEventInput(tcell.NewEventKey(tcell.KeyRune, '?', tcell.ModNone))
+	if !s.helpOpen {
+		t.Fatal("setup: ? did not open the help")
+	}
+
+	for _, r := range []rune{'f', 'i', 's'} {
+		if s.HandleKeyEventInput(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone)) == nil {
+			t.Errorf("%q was consumed by a shortcut instead of reaching the help", r)
+		}
+	}
+	if app.activeFilter != FilterNone || app.activeSort != models.SortNone {
+		t.Errorf("shortcuts ran behind the help: filter=%v sort=%v", app.activeFilter, app.activeSort)
 	}
 }

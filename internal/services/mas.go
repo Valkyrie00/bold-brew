@@ -1,9 +1,11 @@
 package services
 
 import (
+	"errors"
 	"io"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"bbrew/internal/models"
 )
@@ -42,7 +44,7 @@ func (s *MasService) IsMasInstalled() bool {
 func (s *MasService) GetInstalledApps() (map[string]bool, error) {
 	installed := make(map[string]bool)
 
-	cmd := exec.Command("mas", "list")
+	cmd := masCommand("list")
 	output, err := cmd.Output()
 	if err != nil {
 		return installed, nil
@@ -64,7 +66,7 @@ func (s *MasService) GetInstalledApps() (map[string]bool, error) {
 //	Version ▁▁▁▁ 2.2.6
 //	From ▁▁▁▁▁▁▁ https://apps.apple.com/...
 func (s *MasService) GetAppInfo(appID string) (*MasAppInfo, error) {
-	cmd := exec.Command("mas", "info", appID) // #nosec G204
+	cmd := masCommand("info", appID) // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -91,29 +93,36 @@ func (s *MasService) GetAppInfo(appID string) (*MasAppInfo, error) {
 	return info, nil
 }
 
-// InstallApp installs a Mac App Store app by its ID.
+// errNoMasID is returned for a Mac App Store entry without an app ID, instead
+// of reporting a success for a command that never ran.
+var errNoMasID = errors.New("no Mac App Store app ID (add id: to the Brewfile entry)")
+
+// masCommand creates an exec.Cmd for read-only mas commands (list, info),
+// detached from the terminal like brewCommand so nothing can prompt on it.
+func masCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command("mas", args...)
+	cmd.Stdin = nil
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
+
+// InstallApp installs a Mac App Store app by its ID (Name holds the ID for mas
+// packages). mas 7 needs root and asks for the password on the terminal, so the
+// caller must give it the terminal (see InputService.runInTerminal).
 func (s *MasService) InstallApp(info models.Package, output io.Writer) error {
-	masID := ""
-	if info.Cask != nil {
-		return nil
+	if info.Name == "" {
+		return errNoMasID
 	}
-	// The MasID is stored in the package's Name field when Type is PackageTypeMas
-	// and also available via the DisplayName for UI purposes.
-	// We use a convention: Name = masID for mas packages
-	masID = info.Name
-	if masID == "" {
-		return nil
-	}
-	cmd := exec.Command("mas", "install", masID) // #nosec G204
+	cmd := exec.Command("mas", "install", info.Name) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
-// RemoveApp uninstalls a Mac App Store app by its ID.
+// RemoveApp uninstalls a Mac App Store app by its ID. Like InstallApp, it needs
+// the terminal for mas's password prompt.
 func (s *MasService) RemoveApp(info models.Package, output io.Writer) error {
-	masID := info.Name
-	if masID == "" {
-		return nil
+	if info.Name == "" {
+		return errNoMasID
 	}
-	cmd := exec.Command("mas", "uninstall", masID) // #nosec G204
+	cmd := exec.Command("mas", "uninstall", info.Name) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }

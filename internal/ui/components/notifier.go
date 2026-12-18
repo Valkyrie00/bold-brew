@@ -29,15 +29,15 @@ func (n *Notifier) View() *tview.TextView {
 }
 
 func (n *Notifier) ShowSuccess(message string) {
-	n.view.SetTextColor(n.theme.SuccessColor).SetText(fmt.Sprintf(" %s ", message))
+	n.view.SetTextColor(n.theme.SuccessColor).SetText(fmt.Sprintf(" %s ", tview.Escape(message)))
 }
 
 func (n *Notifier) ShowWarning(message string) {
-	n.view.SetTextColor(n.theme.WarningColor).SetText(fmt.Sprintf(" %s ", message))
+	n.view.SetTextColor(n.theme.WarningColor).SetText(fmt.Sprintf(" %s ", tview.Escape(message)))
 }
 
 func (n *Notifier) ShowError(message string) {
-	n.view.SetTextColor(n.theme.ErrorColor).SetText(fmt.Sprintf(" %s ", message))
+	n.view.SetTextColor(n.theme.ErrorColor).SetText(fmt.Sprintf(" %s ", tview.Escape(message)))
 }
 
 func (n *Notifier) Clear() {

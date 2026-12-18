@@ -3,6 +3,8 @@ package services
 import (
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -62,6 +64,7 @@ type InputService struct {
 	keyActions     []*InputAction
 	legendEntries  []struct{ KeySlug, Name string }
 	helpOpen       bool // The help screen handles its own keys while open
+	modalOpen      bool // A confirmation dialog is open: only Esc and the dialog's keys apply
 
 	// Actions for each key input
 	ActionSearch          *InputAction
@@ -246,6 +249,16 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 		return event
 	}
 
+	// In a confirmation dialog, Esc cancels it and every other key belongs to the
+	// dialog (Tab, arrows, Enter): q must not quit and i/r must not stack another one.
+	if s.modalOpen {
+		if event.Key() == tcell.KeyEsc {
+			s.handleBack()
+			return nil
+		}
+		return event
+	}
+
 	// Space only toggles selection in the table; elsewhere (e.g. modals) it keeps its default behavior.
 	if event.Key() == tcell.KeyRune && event.Rune() == ' ' && !s.layout.GetTable().View().HasFocus() {
 		return event
@@ -263,6 +276,7 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 
 // handleBack is called when the user presses the back key (Esc).
 func (s *InputService) handleBack() {
+	s.modalOpen = false
 	// Esc also closes modals, and cancelling one must keep the selection.
 	if s.layout.GetTable().View().HasFocus() {
 		s.appService.clearSelection()
@@ -428,13 +442,32 @@ func (s *InputService) handleOpenHomepageEvent() {
 }
 
 // handleExportEvent exports installed packages to ~/Brewfile.
+// It asks before overwriting an existing file: ~/Brewfile may be hand-written
+// (comments, mas and flatpak entries, options) or the Brewfile loaded with -f.
 func (s *InputService) handleExportEvent() {
-	path, err := s.appService.ExportBrewfile()
-	if err != nil {
-		s.layout.GetNotifier().ShowError(fmt.Sprintf("Export failed: %v", err))
+	export := func() {
+		path, err := s.appService.ExportBrewfile()
+		if err != nil {
+			s.layout.GetNotifier().ShowError(fmt.Sprintf("Export failed: %v", err))
+			return
+		}
+		s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Exported to %s", path))
+	}
+
+	path := exportPath()
+	if _, err := os.Stat(path); err != nil {
+		export() // nothing to overwrite
 		return
 	}
-	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Exported to %s", path))
+
+	message := fmt.Sprintf("%s already exists.\n\nOverwrite it with the installed Homebrew packages?", path)
+	if loaded, err := filepath.Abs(s.appService.brewfilePath); err == nil && s.appService.IsBrewfileMode() && loaded == path {
+		message = fmt.Sprintf("%s is the Brewfile you are viewing.\n\nOverwrite it with the installed Homebrew packages? Its comments, options and mas/flatpak entries will be lost.", path)
+	}
+	s.showModal(message, func() {
+		s.closeModal()
+		export()
+	}, s.closeModal)
 }
 
 // handleVulnScanEvent scans the selected package for known vulnerabilities using brew vulns.
@@ -450,8 +483,9 @@ func (s *InputService) handleVulnScanEvent() {
 	}
 
 	info := (*s.appService.filteredPackages)[row-1]
-	if info.Type != models.PackageTypeFormula && info.Type != models.PackageTypeCask {
-		s.layout.GetNotifier().ShowWarning("Vulnerability scan only available for Homebrew packages")
+	if info.Type != models.PackageTypeFormula {
+		// brew vulns scans formulae only: for a cask it prints no JSON at all
+		s.layout.GetNotifier().ShowWarning("Vulnerability scan is only available for Homebrew formulae")
 		return
 	}
 
@@ -461,7 +495,8 @@ func (s *InputService) handleVulnScanEvent() {
 			s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Scanning %s for vulnerabilities...", info.Name))
 		})
 
-		vulns, err := s.appService.vulnsService.ScanPackage(info.Name, s.outputWriter())
+		// The tap-qualified name, so a tap formula is not confused with a core one
+		vulns, err := s.appService.vulnsService.ScanPackage(info.BrewName(), s.outputWriter())
 
 		s.appService.app.QueueUpdateDraw(func() {
 			// The scan takes a while: only refresh the details if the user is still on this package
@@ -527,11 +562,13 @@ func (s *InputService) handleVulnInstallPrompt() {
 // This is used for actions like installing, removing, or updating packages, invoking user confirmation.
 func (s *InputService) showModal(text string, confirmFunc func(), cancelFunc func()) {
 	modal := s.layout.GetModal().Build(text, confirmFunc, cancelFunc)
+	s.modalOpen = true
 	s.appService.app.SetRoot(modal, true)
 }
 
 // closeModal closes the currently displayed modal dialog and returns focus to the main table view.
 func (s *InputService) closeModal() {
+	s.modalOpen = false
 	s.appService.app.SetRoot(s.layout.Root(), true)
 	s.appService.app.SetFocus(s.layout.GetTable().View())
 }
@@ -624,6 +661,11 @@ func (s *InputService) handleUpdatePackageEvent() {
 		info := (*s.appService.filteredPackages)[row-1]
 		if info.Pinned {
 			s.layout.GetNotifier().ShowWarning(fmt.Sprintf("%s is pinned: press t to unpin it before updating", info.Label()))
+			return
+		}
+		if info.Type == models.PackageTypeMas {
+			// Updating used to report "Updated" without running anything
+			s.layout.GetNotifier().ShowWarning("Mac App Store apps are updated through the App Store")
 			return
 		}
 		s.showModal(

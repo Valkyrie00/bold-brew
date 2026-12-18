@@ -88,15 +88,19 @@ func (s *AppService) ExportBrewfile() (string, error) {
 		}
 	}
 
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = "."
-	}
-	outputPath := filepath.Join(home, "Brewfile")
-
+	outputPath := exportPath()
 	if err := os.WriteFile(outputPath, []byte(sb.String()), 0600); err != nil {
 		return "", fmt.Errorf("failed to write Brewfile: %w", err)
 	}
 
 	return outputPath, nil
+}
+
+// exportPath is where ExportBrewfile writes: ~/Brewfile.
+func exportPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = "."
+	}
+	return filepath.Join(home, "Brewfile")
 }

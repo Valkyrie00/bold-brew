@@ -50,7 +50,7 @@ func (s *AppService) showDetails(pkg *models.Package) {
 		s.layout.GetDetails().SetContent(nil, nil)
 		return
 	}
-	vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
+	vulns, _ := s.vulnsService.GetCachedVulns(pkg.BrewName())
 	s.layout.GetDetails().SetContent(pkg, vulns)
 }
 
@@ -276,15 +276,21 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		}
 		typeCell := tview.NewTableCell(typeTag).SetSelectable(true).SetAlign(tview.AlignLeft)
 
-		// Version handling - truncate if too long
+		// Version handling - truncate if too long. A pinned package is held at
+		// its installed version, which is the one worth showing.
 		version := info.Version
+		if info.Pinned {
+			version = installedVersion(info)
+		}
 		const maxVersionLen = 15
 		if len(version) > maxVersionLen {
 			version = version[:maxVersionLen-1] + "…"
 		}
 
 		// Name cell with color based on status
-		nameCell := tview.NewTableCell(info.Label()).SetSelectable(true)
+		// Table cells parse color tags: escape text that comes from Homebrew,
+		// Flathub or taps, and the [DISABLED]/[DEPRECATED] prefixes
+		nameCell := tview.NewTableCell(tview.Escape(info.Label())).SetSelectable(true)
 		switch {
 		case info.Disabled:
 			nameCell.SetTextColor(tcell.ColorRed)
@@ -298,17 +304,17 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		if info.Pinned {
 			version += " (pinned)"
 		}
-		versionCell := tview.NewTableCell(version).SetSelectable(true)
+		versionCell := tview.NewTableCell(tview.Escape(version)).SetSelectable(true)
 		if info.LocallyInstalled && info.Outdated {
 			versionCell.SetTextColor(tcell.ColorOrange)
 		}
 
 		// Description with deprecation/disabled warning prefix
-		desc := info.Description
+		desc := tview.Escape(info.Description)
 		if info.Disabled {
-			desc = "[DISABLED] " + desc
+			desc = tview.Escape("[DISABLED] ") + desc
 		} else if info.Deprecated {
-			desc = "[DEPRECATED] " + desc
+			desc = tview.Escape("[DEPRECATED] ") + desc
 		}
 
 		// Downloads cell

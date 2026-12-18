@@ -63,8 +63,8 @@ func (p *Package) BrewName() string {
 // NewPackageFromFormula creates a Package from a Formula.
 func NewPackageFromFormula(f *Formula) Package {
 	installedOnRequest := false
-	if len(f.Installed) > 0 {
-		installedOnRequest = f.Installed[0].InstalledOnRequest
+	if current := f.CurrentInstall(); current != nil {
+		installedOnRequest = current.InstalledOnRequest
 	}
 
 	return Package{

@@ -2,72 +2,26 @@ package services
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
 	"bbrew/internal/models"
 )
 
-func TestMasRemoveApp_EmptyID(t *testing.T) {
+// An entry without an app ID must report an error instead of a success for a
+// command that never ran. (No test runs mas itself: install and uninstall act on
+// the real system.)
+func TestMasAppWithoutIDIsAnError(t *testing.T) {
 	s := &MasService{}
 	var buf bytes.Buffer
+	pkg := models.Package{Name: "", DisplayName: "Some App", Type: models.PackageTypeMas}
 
-	pkg := models.Package{
-		Name: "",
-		Type: models.PackageTypeMas,
+	if err := s.InstallApp(pkg, &buf); !errors.Is(err, errNoMasID) {
+		t.Errorf("InstallApp() = %v, want errNoMasID", err)
 	}
-
-	err := s.RemoveApp(pkg, &buf)
-	if err != nil {
-		t.Errorf("RemoveApp() with empty ID should return nil, got: %v", err)
-	}
-}
-
-func TestMasRemoveApp_ValidID(_ *testing.T) {
-	s := &MasService{}
-	var buf bytes.Buffer
-
-	pkg := models.Package{
-		Name:        "1168254295",
-		DisplayName: "AmorphousDiskMark",
-		Type:        models.PackageTypeMas,
-	}
-
-	// This will fail because `mas` is likely not installed in test env,
-	// but validates the command is constructed correctly.
-	err := s.RemoveApp(pkg, &buf)
-	// We expect an error (mas not installed or app not found), not a panic.
-	_ = err
-}
-
-func TestMasInstallApp_EmptyID(t *testing.T) {
-	s := &MasService{}
-	var buf bytes.Buffer
-
-	pkg := models.Package{
-		Name: "",
-		Type: models.PackageTypeMas,
-	}
-
-	err := s.InstallApp(pkg, &buf)
-	if err != nil {
-		t.Errorf("InstallApp() with empty ID should return nil, got: %v", err)
-	}
-}
-
-func TestMasInstallApp_CaskTypeReturnsNil(t *testing.T) {
-	s := &MasService{}
-	var buf bytes.Buffer
-
-	pkg := models.Package{
-		Name: "1168254295",
-		Type: models.PackageTypeMas,
-		Cask: &models.Cask{Token: "test"},
-	}
-
-	err := s.InstallApp(pkg, &buf)
-	if err != nil {
-		t.Errorf("InstallApp() with Cask set should return nil, got: %v", err)
+	if err := s.RemoveApp(pkg, &buf); !errors.Is(err, errNoMasID) {
+		t.Errorf("RemoveApp() = %v, want errNoMasID", err)
 	}
 }
 

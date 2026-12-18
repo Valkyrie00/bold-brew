@@ -2,6 +2,8 @@ package services
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	"bbrew/internal/models"
@@ -91,6 +93,22 @@ func (s *InputService) handleToggleSelectionEvent() {
 	}
 }
 
+// runInTerminal runs fn with the TUI suspended, so a command that asks for a
+// password (mas 7 needs root to install and uninstall) gets the real terminal
+// instead of garbling the screen. Its output goes to the terminal too. When the
+// TUI is not running, fn writes to the output panel instead.
+func (s *InputService) runInTerminal(title string, fn func(io.Writer) error) error {
+	var err error
+	suspended := s.appService.app.Suspend(func() {
+		fmt.Printf("\n==> %s\n", title)
+		err = fn(os.Stdout)
+	})
+	if !suspended {
+		return fn(s.outputWriter())
+	}
+	return err
+}
+
 func (s *InputService) installPackage(pkg models.Package) error {
 	switch pkg.Type {
 	case models.PackageTypeFlatpak:
@@ -102,7 +120,8 @@ func (s *InputService) installPackage(pkg models.Package) error {
 		}
 		return s.flatpakService.InstallPackage(pkg, s.outputWriter())
 	case models.PackageTypeMas:
-		return s.appService.masService.InstallApp(pkg, s.outputWriter())
+		return s.runInTerminal("Installing "+pkg.Label()+" from the Mac App Store (mas may ask for your password)",
+			func(w io.Writer) error { return s.appService.masService.InstallApp(pkg, w) })
 	default:
 		return s.brewService.InstallPackage(pkg, s.outputWriter())
 	}
@@ -113,7 +132,8 @@ func (s *InputService) removePackage(pkg models.Package) error {
 	case models.PackageTypeFlatpak:
 		return s.flatpakService.RemovePackage(pkg, s.outputWriter())
 	case models.PackageTypeMas:
-		return s.appService.masService.RemoveApp(pkg, s.outputWriter())
+		return s.runInTerminal("Removing "+pkg.Label()+" (mas may ask for your password)",
+			func(w io.Writer) error { return s.appService.masService.RemoveApp(pkg, w) })
 	default:
 		return s.brewService.RemovePackage(pkg, s.outputWriter())
 	}

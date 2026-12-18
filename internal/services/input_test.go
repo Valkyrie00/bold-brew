@@ -61,9 +61,10 @@ func TestIsCurrentRow(t *testing.T) {
 		{Name: "consul-template", FullName: "hashicorp/tap/consul-template", Type: models.PackageTypeFormula},
 		{Name: "firefox", FullName: "firefox", Type: models.PackageTypeCask},
 	}
+	layout := ui.NewLayout(theme.NewTheme())
 	s := &InputService{
-		layout:     ui.NewLayout(theme.NewTheme()),
-		appService: &AppService{filteredPackages: &packages},
+		layout:     layout,
+		appService: &AppService{layout: layout, filteredPackages: &packages},
 	}
 	coreClash := models.Package{Name: "consul-template", FullName: "consul-template", Type: models.PackageTypeFormula}
 

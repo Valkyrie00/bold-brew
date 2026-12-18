@@ -61,6 +61,7 @@ type InputService struct {
 	flatpakService FlatpakServiceInterface
 	keyActions     []*InputAction
 	legendEntries  []struct{ KeySlug, Name string }
+	helpOpen       bool // The help screen handles its own keys while open
 
 	// Actions for each key input
 	ActionSearch          *InputAction
@@ -234,7 +235,9 @@ func (s *InputService) EnableBrewfileMode() {
 
 // HandleKeyEventInput processes key events and triggers the corresponding actions.
 func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKey {
-	if s.layout.GetSearch().Field().HasFocus() {
+	// The search field takes text, and the help screen scrolls or closes on any key:
+	// neither may trigger the shortcuts below (q would quit, f would filter unseen).
+	if s.helpOpen || s.layout.GetSearch().Field().HasFocus() {
 		return event
 	}
 
@@ -277,16 +280,13 @@ func (s *InputService) handleQuitEvent() {
 func (s *InputService) handleHelpEvent() {
 	helpScreen := s.layout.GetHelpScreen()
 	helpScreen.SetBrewfileMode(s.appService.IsBrewfileMode())
-	helpPages := helpScreen.Build(s.layout.Root())
-
-	// Set up key handler to close help on any key press
-	helpPages.SetInputCapture(func(_ *tcell.EventKey) *tcell.EventKey {
-		// Close help and return to main view
+	helpPages := helpScreen.Build(s.layout.Root(), func() {
+		s.helpOpen = false
 		s.appService.GetApp().SetRoot(s.layout.Root(), true)
 		s.appService.GetApp().SetFocus(s.layout.GetTable().View())
-		return nil
 	})
 
+	s.helpOpen = true
 	s.appService.GetApp().SetRoot(helpPages, true)
 }
 

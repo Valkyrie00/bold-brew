@@ -43,6 +43,7 @@ type AppService struct {
 	activeFilter     FilterType
 	hideOtherOS      bool   // Hide packages Homebrew marks as unsupported on this OS
 	goos             string // runtime.GOOS, overridable in tests
+	goarch           string // runtime.GOARCH, overridable in tests; "" checks the OS only
 	activeSort       models.SortMode
 	brewVersion      string
 	selected         map[string]bool // Multi-selected packages, see selection.go
@@ -78,6 +79,7 @@ var NewAppService = func() AppServiceInterface {
 		filteredPackages: new([]models.Package),
 		activeFilter:     FilterNone,
 		goos:             runtime.GOOS,
+		goarch:           runtime.GOARCH,
 		brewVersion:      "-",
 
 		brewfilePath:     "",

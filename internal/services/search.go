@@ -147,7 +147,7 @@ func (s *AppService) applyPlatformFilter(sourceList *[]models.Package) *[]models
 
 	filteredSource := &[]models.Package{}
 	for _, info := range *sourceList {
-		if info.LocallyInstalled || info.SupportsOS(s.goos) {
+		if info.LocallyInstalled || info.SupportsPlatform(s.goos, s.goarch) {
 			*filteredSource = append(*filteredSource, info)
 		}
 	}

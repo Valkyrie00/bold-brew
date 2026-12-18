@@ -138,3 +138,40 @@ func TestFormulaSupportsPlatformArch(t *testing.T) {
 		}
 	}
 }
+
+// The top-level requirements describe macOS; brew uses the "<arch>_linux"
+// variation on Linux. go needs macOS 12 on macOS but has no requirement on
+// Linux, while mas keeps its macOS requirement in the Linux variation.
+func TestFormulaSupportsPlatformUsesLinuxVariations(t *testing.T) {
+	var goFormula, mas, armLinuxOnly Formula
+	// Shapes taken from https://formulae.brew.sh/api/formula.json
+	mustUnmarshal(t, `{"name":"go","requirements":[{"name":"macos","version":"12","contexts":[]}],
+		"variations":{"x86_64_linux":{"requirements":[]},"arm64_linux":{"requirements":[]}}}`, &goFormula)
+	mustUnmarshal(t, `{"name":"mas","requirements":[{"name":"macos","version":null,"contexts":[]}],
+		"variations":{"x86_64_linux":{"requirements":[{"name":"macos","version":null,"contexts":[]}]}}}`, &mas)
+	mustUnmarshal(t, `{"name":"tool","requirements":[{"name":"macos","contexts":[]}],
+		"variations":{"arm64_linux":{"requirements":[]}}}`, &armLinuxOnly)
+
+	cases := []struct {
+		formula    Formula
+		goos, arch string
+		want       bool
+	}{
+		{goFormula, "linux", "amd64", true},
+		{goFormula, "linux", "arm64", true},
+		{goFormula, "linux", "", true},
+		{goFormula, "darwin", "arm64", true},
+		{mas, "linux", "amd64", false},
+		{mas, "linux", "arm64", false}, // no arm64 variation: the top level applies
+		{mas, "darwin", "arm64", true},
+		{armLinuxOnly, "linux", "arm64", true},
+		{armLinuxOnly, "linux", "amd64", false},
+		{armLinuxOnly, "linux", "", true}, // unknown arch: either Linux variation
+	}
+	for _, c := range cases {
+		pkg := NewPackageFromFormula(&c.formula)
+		if got := pkg.SupportsPlatform(c.goos, c.arch); got != c.want {
+			t.Errorf("%s on %s/%s = %v, want %v", c.formula.Name, c.goos, c.arch, got, c.want)
+		}
+	}
+}

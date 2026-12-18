@@ -31,23 +31,13 @@ func (p *Package) SupportsPlatform(goos, goarch string) bool {
 		if p.Formula == nil {
 			return true
 		}
-		for _, req := range p.Formula.runtimeRequirements() {
-			switch req.name {
-			case "macos":
-				if goos != "darwin" {
-					return false
-				}
-			case "linux":
-				if goos != "linux" {
-					return false
-				}
-			case "arch":
-				if arch != "" && req.version != "" && req.version != arch {
-					return false
-				}
+		// With an unknown Linux architecture, either Linux variation is enough.
+		for _, reqs := range p.Formula.requirementsFor(goos, arch) {
+			if requirementsAllow(reqs, goos, arch) {
+				return true
 			}
 		}
-		return true
+		return false
 	case PackageTypeMas:
 		return goos == "darwin"
 	case PackageTypeFlatpak:
@@ -88,6 +78,51 @@ func platformTagMatches(tag, goos, arch string) bool {
 	return true
 }
 
+// requirementsFor returns the requirement lists that apply on goos/arch. The
+// top-level list describes macOS: on Linux, brew uses the "<arch>_linux"
+// variation when it overrides the requirements (for example go needs macOS 12
+// on macOS but nothing on Linux). With an unknown arch it returns both Linux
+// candidates.
+func (f *Formula) requirementsFor(goos, arch string) [][]interface{} {
+	if goos != "linux" {
+		return [][]interface{}{f.Requirements}
+	}
+	tags := []string{"x86_64_linux", "arm64_linux"}
+	if arch != "" {
+		tags = []string{arch + "_linux"}
+	}
+	var sets [][]interface{}
+	for _, tag := range tags {
+		if v, ok := f.Variations[tag]; ok && v.Requirements != nil {
+			sets = append(sets, v.Requirements)
+		} else {
+			sets = append(sets, f.Requirements)
+		}
+	}
+	return sets
+}
+
+// requirementsAllow reports whether no runtime requirement in reqs rules out goos/arch.
+func requirementsAllow(reqs []interface{}, goos, arch string) bool {
+	for _, req := range runtimeRequirements(reqs) {
+		switch req.name {
+		case "macos":
+			if goos != "darwin" {
+				return false
+			}
+		case "linux":
+			if goos != "linux" {
+				return false
+			}
+		case "arch":
+			if arch != "" && req.version != "" && req.version != arch {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type requirement struct {
 	name    string
 	version string
@@ -96,9 +131,9 @@ type requirement struct {
 // runtimeRequirements returns the requirements that apply when the formula is
 // installed, skipping build- and test-only ones (an empty contexts list means
 // the requirement always applies).
-func (f *Formula) runtimeRequirements() []requirement {
+func runtimeRequirements(list []interface{}) []requirement {
 	var reqs []requirement
-	for _, raw := range f.Requirements {
+	for _, raw := range list {
 		req, ok := raw.(map[string]interface{})
 		if !ok {
 			continue

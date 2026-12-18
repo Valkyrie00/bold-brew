@@ -55,9 +55,9 @@ func (s *FlatpakService) IsFlatpakInstalled() bool {
 // EnsureFlathubRemote ensures flathub is available as a user-level remote.
 // Even if flathub exists at system level, --user installs need a user-level remote.
 func (s *FlatpakService) EnsureFlathubRemote(output io.Writer) error {
-	checkCmd := flatpakCommand("remote-list", "--user")
+	checkCmd := flatpakCommand("remote-list", "--user", "--columns=name")
 	checkOutput, err := checkCmd.Output()
-	if err == nil && strings.Contains(string(checkOutput), "flathub") {
+	if err == nil && hasRemote(string(checkOutput), "flathub") {
 		return nil
 	}
 
@@ -197,4 +197,15 @@ func flatpakUpdateArgs(appID string) []string {
 		args = append(args, appID)
 	}
 	return args
+}
+
+// hasRemote reports whether `flatpak remote-list --columns=name` output lists
+// name exactly: a "flathub-beta" remote alone must not count as "flathub".
+func hasRemote(remoteList, name string) bool {
+	for _, line := range strings.Split(remoteList, "\n") {
+		if strings.TrimSpace(line) == name {
+			return true
+		}
+	}
+	return false
 }

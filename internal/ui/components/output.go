@@ -17,7 +17,9 @@ func NewOutput(theme *theme.Theme) *Output {
 		theme: theme,
 	}
 
-	output.view.SetDynamicColors(true)
+	// Plain text: brew/flatpak output and the [SKIP]/[ERROR]/[SUCCESS] labels
+	// written here would otherwise be read as color tags and vanish.
+	output.view.SetDynamicColors(false)
 	output.view.SetScrollable(true)
 	output.view.SetWrap(true)
 	output.view.SetTextAlign(tview.AlignLeft)

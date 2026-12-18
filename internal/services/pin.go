@@ -112,8 +112,8 @@ func (s *InputService) handlePinEvent() {
 // falling back to the latest version when it is unknown.
 func installedVersion(pkg models.Package) string {
 	switch {
-	case pkg.Formula != nil && len(pkg.Formula.Installed) > 0:
-		return pkg.Formula.Installed[0].Version
+	case pkg.Formula != nil && pkg.Formula.CurrentInstall() != nil:
+		return pkg.Formula.CurrentInstall().Version
 	case pkg.Cask != nil && pkg.Cask.Installed != nil:
 		return *pkg.Cask.Installed
 	default:

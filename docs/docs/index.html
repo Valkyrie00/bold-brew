@@ -243,7 +243,7 @@
                 </tbody>
             </table>
 
-            <p>Mac App Store apps appear in Brewfile mode through their <code>mas</code> entries (install <code>mas</code> with <code>brew install mas</code>). Bold Brew adds missing taps with <code>brew tap --force</code>, so list only third-party taps: <code>homebrew/core</code> and <code>homebrew/cask</code> are built in and don't need a <code>tap</code> line.</p>
+            <p>Mac App Store apps appear in Brewfile mode through their <code>mas</code> entries (install <code>mas</code> with <code>brew install mas</code>). List only third-party taps: <code>homebrew/core</code> and <code>homebrew/cask</code> are built in, and Bold Brew skips them. Like <code>brew bundle</code>, a tap line can give a clone URL and <code>trusted: true</code>, which runs <code>brew trust --tap</code> after tapping (Homebrew 7 refuses to load formulae from untrusted taps): <code>tap "acme/tools", "https://git.example.com/acme/homebrew-tools.git", trusted: true</code>.</p>
 
             <h3>Usage</h3>
             <p>Launch Bold Brew with a Brewfile:</p>
@@ -266,7 +266,7 @@
                     <tr><th>Homebrew Version</th><th>Status</th><th>Notes</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>6.x</td><td>Full support</td><td>Tap trust, ask mode, JSON v2 API</td></tr>
+                    <tr><td>6.x</td><td>Full support</td><td>Ask mode, JSON v2 API, tap trust via <code>trusted: true</code></td></tr>
                     <tr><td>4.x – 5.x</td><td>Full support</td><td>JSON v1 API, standard operations (pinning casks needs 5.1.12+)</td></tr>
                 </tbody>
             </table>

@@ -64,6 +64,8 @@ Recent Homebrew versions changed the `brew vulns --json` output, and Bold Brew r
 - **Faster start:** the list appears right away, with placeholders for tap packages while their info loads
 - **Full names:** tap packages listed by full name, such as `cask "ublue-os/tap/framework-tool"`, now resolve correctly, and install, update, and remove use the tap-qualified name, so a tap package that shares its name with a core one is never installed from core
 - **Remote taps:** when a remote Brewfile (`bbrew -f https://...`) lists taps, Bold Brew asks before adding them. Only load Brewfiles you trust
+- **Tap options:** like `brew bundle`, a tap line can give a clone URL and `trusted: true`, which trusts the tap after adding it (Homebrew 7 refuses to load formulae from untrusted taps). `homebrew/core` and `homebrew/cask` are built in and skipped
+- **Mac App Store:** `mas` needs your password to install or remove apps, so Bold Brew suspends the TUI while it runs and you type it in the terminal
 - **Export:** `e` now writes the taps of your tap formulae and casks and uses tap-qualified names, like `brew bundle dump`, and asks before overwriting an existing `~/Brewfile`
 
 ## Readable on Light Terminals

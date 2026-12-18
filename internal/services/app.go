@@ -191,7 +191,9 @@ func (s *AppService) BuildApp() {
 		defer cancel()
 
 		latestVersion, err := s.selfUpdateService.CheckForUpdates(ctx)
-		if err != nil || latestVersion == AppVersion {
+		// Only when Homebrew has a newer version: right after a release, homebrew/core
+		// can still be one behind someone who installed the new version another way
+		if err != nil || !isNewerVersion(latestVersion, AppVersion) {
 			return
 		}
 		s.app.QueueUpdateDraw(func() {

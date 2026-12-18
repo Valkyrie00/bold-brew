@@ -122,20 +122,48 @@ func (s *FlatpakService) InstallPackage(info models.Package, output io.Writer) e
 	return ExecuteCommand(cmd, output)
 }
 
-// RemovePackage uninstalls a Flatpak.
+// RemovePackage uninstalls a Flatpak from the installation it is in. Bazzite,
+// Bluefin and Aurora install Flatpaks system-wide, so a fixed --user would
+// fail with "No installed refs found" for most apps.
 func (s *FlatpakService) RemovePackage(info models.Package, output io.Writer) error {
-	cmd := exec.Command("flatpak", "uninstall", "--user", "-y", info.Name) // #nosec G204
+	cmd := exec.Command("flatpak", flatpakRemoveArgs(info.Name, isUserInstalled(info.Name))...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
-// UpdatePackage updates a specific Flatpak.
+// UpdatePackage updates a Flatpak in every installation it is in.
 func (s *FlatpakService) UpdatePackage(info models.Package, output io.Writer) error {
-	cmd := exec.Command("flatpak", "update", "--user", "-y", info.Name) // #nosec G204
+	cmd := exec.Command("flatpak", flatpakUpdateArgs(info.Name)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
-// UpdateAllPackages updates all installed user-level Flatpak applications.
+// UpdateAllPackages updates all Flatpak applications, user and system-wide.
 func (s *FlatpakService) UpdateAllPackages(output io.Writer) error {
-	cmd := exec.Command("flatpak", "update", "--user", "-y") // #nosec G204
+	cmd := exec.Command("flatpak", flatpakUpdateArgs("")...) // #nosec G204
 	return ExecuteCommand(cmd, output)
+}
+
+// isUserInstalled reports whether the app is in the per-user installation.
+// When it is not, it is a system-wide install.
+func isUserInstalled(appID string) bool {
+	return exec.Command("flatpak", "info", "--user", appID).Run() == nil // #nosec G204
+}
+
+// flatpakRemoveArgs returns the arguments to uninstall appID from the user
+// installation or, when it is not there, the system one.
+func flatpakRemoveArgs(appID string, userInstalled bool) []string {
+	scope := "--system"
+	if userInstalled {
+		scope = "--user"
+	}
+	return []string{"uninstall", scope, "-y", "--noninteractive", appID}
+}
+
+// flatpakUpdateArgs returns the arguments to update appID, or every app when
+// appID is empty. Naming no installation makes flatpak update all of them.
+func flatpakUpdateArgs(appID string) []string {
+	args := []string{"update", "-y", "--noninteractive"}
+	if appID != "" {
+		args = append(args, appID)
+	}
+	return args
 }

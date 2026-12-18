@@ -63,7 +63,8 @@ type BrewServiceInterface interface {
 	InstallPackage(info models.Package, output io.Writer) error
 	PinPackage(info models.Package, output io.Writer) error
 	UnpinPackage(info models.Package, output io.Writer) error
-	InstallTap(tapName string, output io.Writer) error
+	InstallTap(tapName, url string, output io.Writer) error
+	TrustTap(tapName string, output io.Writer) error
 	IsTapInstalled(tapName string) bool
 }
 
@@ -137,11 +138,22 @@ func (s *BrewService) UnpinPackage(info models.Package, output io.Writer) error 
 	return ExecuteCommand(cmd, output)
 }
 
-// InstallTap installs a Homebrew tap, trusting it for Homebrew 6+ tap trust enforcement.
-// The --force flag marks the tap as trusted, which is required in Homebrew 6.0.0+
-// and is safely ignored in older versions.
-func (s *BrewService) InstallTap(tapName string, output io.Writer) error {
-	cmd := brewCommand("tap", "--force", tapName) // #nosec G204
+// InstallTap installs a Homebrew tap, from url when given (GitHub otherwise).
+// It doesn't trust the tap: see TrustTap. (It used to pass --force, which only
+// forces tapping Homebrew's own taps under API mode and never trusted anything.)
+func (s *BrewService) InstallTap(tapName, url string, output io.Writer) error {
+	args := []string{"tap", tapName}
+	if url != "" {
+		args = append(args, url)
+	}
+	cmd := brewCommand(args...) // #nosec G204
+	return ExecuteCommand(cmd, output)
+}
+
+// TrustTap lets Homebrew load the tap's formulae and casks (Homebrew 7+ refuses
+// untrusted taps).
+func (s *BrewService) TrustTap(tapName string, output io.Writer) error {
+	cmd := brewCommand("trust", "--tap", tapName) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 

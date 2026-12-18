@@ -30,14 +30,20 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // ResolveBrewfilePath resolves a Brewfile path which can be local or a remote URL.
 // Returns the local file path and a cleanup function to call when done.
 // For local files, cleanup is a no-op. For remote files, cleanup removes the temp file.
 func ResolveBrewfilePath(pathOrURL string) (localPath string, cleanup func(), err error) {
+	if strings.HasPrefix(pathOrURL, "http://") {
+		return "", nil, fmt.Errorf("only https:// URLs are supported for remote Brewfiles: %s", pathOrURL)
+	}
+
 	// Check if it's a remote URL (HTTPS only for security)
 	if strings.HasPrefix(pathOrURL, "https://") {
 		localPath, err = downloadBrewfile(pathOrURL)
@@ -64,7 +70,8 @@ func ResolveBrewfilePath(pathOrURL string) (localPath string, cleanup func(), er
 func downloadBrewfile(url string) (string, error) {
 	fmt.Fprintf(os.Stderr, "Downloading Brewfile from %s...\n", url)
 
-	resp, err := http.Get(url) // #nosec G107 - URL is user-provided, HTTPS enforced
+	client := &http.Client{Timeout: 30 * time.Second} // a stalled server must not hang startup
+	resp, err := client.Get(url)                      // #nosec G107 - URL is user-provided, HTTPS enforced
 	if err != nil {
 		return "", fmt.Errorf("failed to fetch URL: %w", err)
 	}
@@ -92,17 +99,50 @@ func downloadBrewfile(url string) (string, error) {
 
 // extractQuotedValue extracts the first quoted string from a line.
 // Handles lines like: brew "git", restart_service: true # some "note"
-// by finding the first opening quote and its immediately closing pair.
+// trustedOption matches `trusted: true` on a Brewfile line.
+var trustedOption = regexp.MustCompile(`\btrusted:\s*true\b`)
+
+// extractQuotedValues returns the quoted strings of a Brewfile line in order,
+// in double or single quotes (Ruby accepts both): for
+// `tap "user/repo", "https://example.com/repo.git"` it returns both values.
+func extractQuotedValues(line string) []string {
+	var values []string
+	for {
+		start := strings.IndexAny(line, `"'`)
+		if start == -1 {
+			return values
+		}
+		quote := line[start]
+		end := strings.IndexByte(line[start+1:], quote)
+		if end == -1 {
+			return values
+		}
+		values = append(values, line[start+1:start+1+end])
+		line = line[start+1+end+1:]
+	}
+}
+
+// extractQuotedValue returns the first quoted string of a Brewfile line.
 func extractQuotedValue(line string) (string, bool) {
-	start := strings.Index(line, "\"")
+	values := extractQuotedValues(line)
+	if len(values) == 0 {
+		return "", false
+	}
+	return values[0], true
+}
+
+// afterFirstQuoted returns what follows the first quoted string, so options
+// are not looked for inside a name (an app called "Squid: id: Notes").
+func afterFirstQuoted(line string) string {
+	start := strings.IndexAny(line, `"'`)
 	if start == -1 {
-		return "", false
+		return line
 	}
-	end := strings.Index(line[start+1:], "\"")
+	end := strings.IndexByte(line[start+1:], line[start])
 	if end == -1 {
-		return "", false
+		return ""
 	}
-	return line[start+1 : start+1+end], true
+	return line[start+1+end+1:]
 }
 
 // parseBrewfileWithTaps parses a Brewfile and returns taps and packages separately.
@@ -114,8 +154,9 @@ func parseBrewfileWithTaps(filepath string) (*models.BrewfileResult, error) {
 	}
 
 	result := &models.BrewfileResult{
-		Taps:     []string{},
-		Packages: []models.BrewfileEntry{},
+		Taps:       []string{},
+		TapOptions: map[string]models.TapOptions{},
+		Packages:   []models.BrewfileEntry{},
 	}
 	lines := strings.Split(string(data), "\n")
 
@@ -126,47 +167,36 @@ func parseBrewfileWithTaps(filepath string) (*models.BrewfileResult, error) {
 			continue
 		}
 
-		if strings.HasPrefix(line, "tap ") {
-			if name, ok := extractQuotedValue(line); ok {
-				result.Taps = append(result.Taps, name)
-			}
+		kind, _, _ := strings.Cut(line, " ")
+		values := extractQuotedValues(line)
+		// A name starting with "-" would reach brew, flatpak or mas as an option
+		// (the Brewfile may come from a URL), so such entries are skipped.
+		if len(values) == 0 || values[0] == "" || strings.HasPrefix(values[0], "-") {
+			continue
 		}
+		name := values[0]
 
-		if strings.HasPrefix(line, "brew ") {
-			if name, ok := extractQuotedValue(line); ok {
-				result.Packages = append(result.Packages, models.BrewfileEntry{
-					Name: name,
-				})
+		switch kind {
+		case "tap":
+			result.Taps = append(result.Taps, name)
+			var opts models.TapOptions
+			if len(values) > 1 && !strings.HasPrefix(values[1], "-") {
+				opts.URL = values[1]
 			}
-		}
-
-		if strings.HasPrefix(line, "cask ") {
-			if name, ok := extractQuotedValue(line); ok {
-				result.Packages = append(result.Packages, models.BrewfileEntry{
-					Name:   name,
-					IsCask: true,
-				})
-			}
-		}
-
-		if strings.HasPrefix(line, "flatpak ") {
-			if name, ok := extractQuotedValue(line); ok {
-				result.Packages = append(result.Packages, models.BrewfileEntry{
-					Name:      name,
-					IsFlatpak: true,
-				})
-			}
-		}
-
-		if strings.HasPrefix(line, "mas ") {
-			if name, ok := extractQuotedValue(line); ok {
-				masID := extractMasID(line)
-				result.Packages = append(result.Packages, models.BrewfileEntry{
-					Name:  name,
-					IsMas: true,
-					MasID: masID,
-				})
-			}
+			opts.Trusted = trustedOption.MatchString(line)
+			result.TapOptions[name] = opts
+		case "brew":
+			result.Packages = append(result.Packages, models.BrewfileEntry{Name: name})
+		case "cask":
+			result.Packages = append(result.Packages, models.BrewfileEntry{Name: name, IsCask: true})
+		case "flatpak":
+			result.Packages = append(result.Packages, models.BrewfileEntry{Name: name, IsFlatpak: true})
+		case "mas":
+			result.Packages = append(result.Packages, models.BrewfileEntry{
+				Name:  name,
+				IsMas: true,
+				MasID: extractMasID(afterFirstQuoted(line)),
+			})
 		}
 	}
 
@@ -177,9 +207,6 @@ func parseBrewfileWithTaps(filepath string) (*models.BrewfileResult, error) {
 // Format: mas "App Name", id: 1234567
 func extractMasID(line string) string {
 	idx := strings.Index(line, "id:")
-	if idx == -1 {
-		idx = strings.Index(line, "id: ")
-	}
 	if idx == -1 {
 		return ""
 	}
@@ -200,13 +227,14 @@ func extractMasID(line string) string {
 // Tap packages come from the DataProvider. With fetchMissing false (startup) it never
 // runs "brew info", and entries that are not cached yet are shown as placeholders.
 func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
-	pkgs, taps, err := s.buildBrewfilePackages(*s.packages, fetchMissing)
+	pkgs, result, err := s.buildBrewfilePackages(*s.packages, fetchMissing)
 	if err != nil {
 		return err
 	}
 	// The taps are stored once, at startup: the Brewfile is not reloaded while running.
 	if !fetchMissing {
-		s.brewfileTaps = taps
+		s.brewfileTaps = result.Taps
+		s.brewfileTapOptions = result.TapOptions
 	}
 	*s.brewfilePackages = pkgs
 	return nil
@@ -216,7 +244,7 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 // packages, and its taps. It runs brew, flatpak and mas but changes no
 // AppService state, so a refresh can call it in the background and apply the
 // result on the UI goroutine.
-func (s *AppService) buildBrewfilePackages(packages []models.Package, fetchMissing bool) ([]models.Package, []string, error) {
+func (s *AppService) buildBrewfilePackages(packages []models.Package, fetchMissing bool) ([]models.Package, *models.BrewfileResult, error) {
 	result, err := parseBrewfileWithTaps(s.brewfilePath)
 	if err != nil {
 		return nil, nil, err
@@ -372,7 +400,7 @@ func (s *AppService) buildBrewfilePackages(packages []models.Package, fetchMissi
 		return out[i].Name < out[j].Name
 	})
 
-	return out, result.Taps, nil
+	return out, result, nil
 }
 
 // fetchTapPackages fetches info for packages from third-party taps that are not in packages.
@@ -412,12 +440,26 @@ func (s *AppService) fetchTapPackages(packages []models.Package) []models.Packag
 	return missing
 }
 
+// isBuiltinTap reports whether tap is one of Homebrew's own taps, which come
+// with the API and need no `brew tap`.
+func isBuiltinTap(tap string) bool {
+	switch strings.ToLower(tap) {
+	case "homebrew/core", "homebrew/cask":
+		return true
+	}
+	return false
+}
+
 // installBrewfileTapsAtStartup installs any missing taps from the Brewfile at app startup.
 // This runs before updateHomeBrew, which will then reload all data including the new taps.
 func (s *AppService) installBrewfileTapsAtStartup() {
 	// Check which taps need to be installed
 	var tapsToInstall []string
 	for _, tap := range s.brewfileTaps {
+		// Built in under the API: tapping them clones the whole repository
+		if isBuiltinTap(tap) {
+			continue
+		}
 		if !s.brewService.IsTapInstalled(tap) {
 			tapsToInstall = append(tapsToInstall, tap)
 		}
@@ -427,7 +469,21 @@ func (s *AppService) installBrewfileTapsAtStartup() {
 		return // All taps already installed
 	}
 
+	// A tap runs its own Ruby code (brew info evaluates its formulae), so taps
+	// from a downloaded Brewfile need the user's OK first.
+	if s.brewfileSource != "" {
+		question := fmt.Sprintf("This Brewfile was downloaded from\n%s\n\nand adds these taps:\n\n%s\n\nTaps run their own code. Add them?",
+			s.brewfileSource, strings.Join(tapsToInstall, "\n"))
+		if !s.inputService.Confirm(question) {
+			s.app.QueueUpdateDraw(func() {
+				s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Skipped %d tap(s) from the remote Brewfile", len(tapsToInstall)))
+			})
+			return
+		}
+	}
+
 	// Install missing taps
+	failed := 0
 	for _, tap := range tapsToInstall {
 		tap := tap // Create local copy for closures
 		s.app.QueueUpdateDraw(func() {
@@ -435,7 +491,15 @@ func (s *AppService) installBrewfileTapsAtStartup() {
 			fmt.Fprintf(s.layout.GetOutput().View(), "[TAP] Installing %s...\n", tap)
 		})
 
-		if err := s.brewService.InstallTap(tap, s.outputWriter()); err != nil {
+		opts := s.brewfileTapOptions[tap]
+		err := s.brewService.InstallTap(tap, opts.URL, s.outputWriter())
+		if err == nil && opts.Trusted {
+			// Homebrew 7 refuses to load formulae from untrusted taps; the Brewfile
+			// asked for this one to be trusted, like `brew bundle` does
+			err = s.brewService.TrustTap(tap, s.outputWriter())
+		}
+		if err != nil {
+			failed++
 			s.app.QueueUpdateDraw(func() {
 				s.layout.GetNotifier().ShowError(fmt.Sprintf("Failed to install tap %s", tap))
 				fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] Failed to install tap %s\n", tap)
@@ -449,6 +513,10 @@ func (s *AppService) installBrewfileTapsAtStartup() {
 	}
 
 	s.app.QueueUpdateDraw(func() {
+		if failed > 0 {
+			s.layout.GetNotifier().ShowError(fmt.Sprintf("%d of %d tap(s) could not be installed (see output)", failed, len(tapsToInstall)))
+			return
+		}
 		s.layout.GetNotifier().ShowSuccess("All taps installed")
 	})
 }

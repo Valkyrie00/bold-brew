@@ -4,7 +4,6 @@ import (
 	"bbrew/internal/services"
 	"flag"
 	"fmt"
-	"log"
 	"os"
 )
 
@@ -36,36 +35,48 @@ func main() {
 		os.Exit(0)
 	}
 
+	os.Exit(run(*brewfilePath))
+}
+
+// run starts the app and returns the exit code, so deferred cleanup (the
+// downloaded Brewfile) runs before main exits.
+func run(brewfile string) int {
 	// Resolve Brewfile path (handles both local and remote URLs)
-	var cleanup func()
-	if *brewfilePath != "" {
-		localPath, cleanupFn, err := services.ResolveBrewfilePath(*brewfilePath)
+	source := ""
+	if brewfile != "" {
+		localPath, cleanup, err := services.ResolveBrewfilePath(brewfile)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
+			return 1
 		}
-		*brewfilePath = localPath
-		cleanup = cleanupFn
 		defer cleanup()
+		if localPath != brewfile {
+			source = brewfile // downloaded from a URL
+		}
+		brewfile = localPath
 	}
 
 	// Initialize app service
 	appService := services.NewAppService()
 	// Configure Brewfile mode if path was provided
-	if *brewfilePath != "" {
-		appService.SetBrewfilePath(*brewfilePath)
+	if brewfile != "" {
+		appService.SetBrewfilePath(brewfile)
+		appService.SetBrewfileSource(source)
 	}
 
 	// Boot the application (load Homebrew data)
 	if err := appService.Boot(); err != nil {
-		log.Fatalf("Failed to initialize: %v", err)
+		fmt.Fprintf(os.Stderr, "Failed to initialize: %v\n", err)
+		return 1
 	}
 
 	// Build and run the TUI
 	appService.BuildApp()
 	if err := appService.GetApp().Run(); err != nil {
-		log.Fatalf("Application error: %v", err)
+		fmt.Fprintf(os.Stderr, "Application error: %v\n", err)
+		return 1
 	}
+	return 0
 }
 
 // isFlagPassed checks if a flag was explicitly passed on the command line.

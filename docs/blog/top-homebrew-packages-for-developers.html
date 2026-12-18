@@ -20,8 +20,8 @@
     <meta property="og:title" content="Top 20 Homebrew Packages for Developers in 2025">
     <meta property="og:description" content="Discover essential Homebrew packages for macOS and Linux developers. A curated list of the best development tools every programmer should install.">
     <meta property="og:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
-    <meta property="og:image:width" content="200">
-    <meta property="og:image:height" content="200">
+    <meta property="og:image:width" content="2048">
+    <meta property="og:image:height" content="2048">
     <meta property="og:image:alt" content="Bold Brew Logo">
     <meta property="og:url" content="https://bold-brew.com/blog/top-homebrew-packages-for-developers.html">
     <meta property="og:type" content="article">
@@ -274,7 +274,7 @@
 <li><strong>Intuitive Visualization</strong> - See all installed packages in an organized interface</li>
 <li><strong>Simplified Updates</strong> - Update single or multiple packages with a few keystrokes</li>
 <li><strong>Instant Search</strong> - Find new packages in real-time as you type</li>
-<li><strong>Clear Dependencies</strong> - Graphical display of package relationships</li>
+<li><strong>Package Details</strong> - Versions, dependencies, and download stats at a glance</li>
 <li><strong>Efficient Management</strong> - Install and uninstall packages without memorizing commands</li>
 </ol>
 <h3>Installing Bold Brew</h3>
@@ -323,7 +323,7 @@
 </footer>
 
     <!-- Back to top button -->
-    <button class="back-to-top" aria-label="Torna in alto">
+    <button class="back-to-top" aria-label="Back to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
         </svg>
@@ -346,7 +346,7 @@
             });
         }
 
-        // Chiudi il menu mobile quando si clicca su un link
+        // Close the mobile menu when a link is clicked
         document.addEventListener('DOMContentLoaded', function() {
             const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
             const menuToggle = document.getElementById('navbarNav');
@@ -354,13 +354,13 @@
 
             navLinks.forEach(link => {
                 link.addEventListener('click', () => {
-                    if (window.innerWidth < 992) { // Solo su mobile
+                    if (window.innerWidth < 992) { // Mobile only
                         bsCollapse.hide();
                     }
                 });
             });
 
-            // Gestione del pulsante back-to-top
+            // Back-to-top button
             const backToTop = document.querySelector('.back-to-top');
             
             window.addEventListener('scroll', () => {

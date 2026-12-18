@@ -117,42 +117,42 @@
                     <div class="feature-card">
                         <i class="fas fa-layer-group"></i>
                         <h3>Multi-Source Packages</h3>
-                        <p>Manage Homebrew formulae, casks, Mac App Store apps, and Flatpak packages — all from one unified interface.</p>
+                        <p>Manage Homebrew formulae, casks, Mac App Store apps, and Flatpak packages — all from one unified interface. On Linux, Flathub apps appear right in the normal package list.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
                         <i class="fas fa-filter"></i>
                         <h3>Smart Filters</h3>
-                        <p>Filter by installed, outdated, leaves, casks, or formulae-only. Five filter modes to find exactly what you need.</p>
+                        <p>Filter by installed (<kbd>f</kbd>), outdated (<kbd>o</kbd>), leaves (<kbd>l</kbd>), casks (<kbd>c</kbd>), formulae (<kbd>F</kbd>), or Flatpaks (<kbd>P</kbd>), and press <kbd>p</kbd> to hide packages that don't support your OS or CPU.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
                         <i class="fas fa-search"></i>
-                        <h3>Fuzzy Search</h3>
-                        <p>Fast fuzzy search across all packages with real-time results and download analytics integration.</p>
+                        <h3>Instant Search</h3>
+                        <p>Results update as you type, matching package names, display names, and descriptions, with download counts from Homebrew analytics.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
                         <i class="fas fa-shield-alt"></i>
                         <h3>Vulnerability Scanning</h3>
-                        <p>Detect CVEs in your packages with <code>brew vulns</code> integration. Press <kbd>v</kbd> to scan, auto-install if needed.</p>
+                        <p>Detect CVEs in your formulae with <code>brew vulns</code> integration. Press <kbd>v</kbd> to scan the highlighted formula, auto-install if needed.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
                         <i class="fas fa-sort-amount-down"></i>
                         <h3>Sort &amp; Export</h3>
-                        <p>Sort by downloads or name with <kbd>s</kbd>. Export your current selection to a Brewfile with <kbd>e</kbd>.</p>
+                        <p>Sort by downloads, name, or type with <kbd>s</kbd>. Export all your installed Homebrew formulae and casks to <code>~/Brewfile</code> with <kbd>e</kbd>.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
                         <i class="fas fa-keyboard"></i>
                         <h3>Keyboard-Driven</h3>
-                        <p>Full keyboard navigation — <kbd>v</kbd> vulns, <kbd>s</kbd> sort, <kbd>e</kbd> export, <kbd>F</kbd> filter, <kbd>/</kbd> search, and more.</p>
+                        <p>Full keyboard navigation — <kbd>/</kbd> search, <kbd>Space</kbd> select, <kbd>t</kbd> pin, <kbd>h</kbd> homepage, <kbd>v</kbd> vulns, <kbd>s</kbd> sort, <kbd>e</kbd> export, and more. <a href="docs/">All shortcuts</a>.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
@@ -160,6 +160,13 @@
                         <i class="fas fa-file-alt"></i>
                         <h3>Brewfile Mode</h3>
                         <p>Load curated package collections from local or remote Brewfiles with full support for mas and flatpak entries.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <i class="fas fa-check-double"></i>
+                        <h3>Multi-Select &amp; Pinning</h3>
+                        <p>Select packages with <kbd>Space</kbd> and install, update, or remove them in one go. Pin with <kbd>t</kbd> to keep a package at its version.</p>
                     </div>
                 </div>
                 <div class="col-md-4">
@@ -216,10 +223,11 @@
                     <h3>Key Benefits for Developers</h3>
                     <ul>
                         <li><strong>Multi-source management</strong> — Homebrew formulae, casks, Mac App Store, and Flatpak</li>
+                        <li><strong>Multi-select and pinning</strong> — bulk install, update, and remove; pin packages to their version</li>
                         <li><strong>Security scanning</strong> — detect CVEs with brew vulns integration</li>
                         <li><strong>Brewfile Mode</strong> — curated package collections from local or remote URLs</li>
-                        <li><strong>Smart filtering</strong> — installed, outdated, leaves, casks, or formulae-only</li>
-                        <li><strong>Sort and export</strong> — sort by downloads/name, export to ~/Brewfile</li>
+                        <li><strong>Smart filtering</strong> — installed, outdated, leaves, casks, formulae, Flatpaks, and a this-OS-only toggle</li>
+                        <li><strong>Sort and export</strong> — sort by downloads/name/type, export installed packages to ~/Brewfile</li>
                         <li><strong>Homebrew 6.0 ready</strong> — tap trust, ask mode, JSON v2 API</li>
                         <li><strong>Keyboard-driven workflow</strong> — full operation without memorizing complex commands</li>
                     </ul>
@@ -246,8 +254,8 @@
                     <div class="compatibility-info">
                         <h4>Platform Support</h4>
                         <ul>
-                            <li><strong>macOS:</strong> Full support (10.15 Catalina or newer) — Homebrew + Mac App Store</li>
-                            <li><strong>Linux:</strong> Full support (Project Bluefin, Aurora, Universal Blue) — Homebrew + Flatpak</li>
+                            <li><strong>macOS:</strong> Full support (macOS 12 Monterey or newer) — Homebrew + Mac App Store</li>
+                            <li><strong>Linux:</strong> Full support (Project Bluefin, Aurora, Universal Blue) — Homebrew + Flatpak (optional)</li>
                             <li>Requires: Homebrew installation, Terminal with true color support</li>
                         </ul>
                     </div>
@@ -298,14 +306,14 @@
 
                         <div class="faq-item">
                             <div class="faq-question" data-bs-toggle="collapse" data-bs-target="#faq3">
-                                <h3>What's new in Bold Brew v2.3?</h3>
+                                <h3>What's new in Bold Brew v2.4?</h3>
                                 <div class="faq-icon">
                                     <span class="plus">+</span>
                                     <span class="minus">−</span>
                                 </div>
                             </div>
                             <div id="faq3" class="faq-answer collapse" data-bs-parent="#faqAccordion">
-                                <p>Version 2.3 brings Homebrew 6.0 compatibility (tap trust, ask mode, JSON v2), vulnerability scanning with <code>brew vulns</code>, Mac App Store support, a formulae-only filter (<kbd>F</kbd>), sort modes (<kbd>s</kbd>), and Brewfile export (<kbd>e</kbd>). <a href="blog/bold-brew-2-3-homebrew-6-vulns.html">Read the full announcement</a>.</p>
+                                <p>Version 2.4 adds multi-select with bulk install, update, and remove (<kbd>Space</kbd>), pin/unpin (<kbd>t</kbd>), opening a package's homepage (<kbd>h</kbd>), sorting by type, Flathub apps in the normal list on Linux with a Flatpak filter (<kbd>P</kbd>), a this-OS-only toggle (<kbd>p</kbd>), a fixed vulnerability scan, and Brewfile improvements. <a href="blog/bold-brew-2-4-multi-select-pinning-flathub.html">Read the full announcement</a>.</p>
                             </div>
                         </div>
 
@@ -331,7 +339,7 @@
                                 </div>
                             </div>
                             <div id="faq5" class="faq-answer collapse" data-bs-parent="#faqAccordion">
-                                <p>Yes! Press <kbd>v</kbd> to run vulnerability scanning via <code>brew vulns</code>. Bold Brew will detect CVEs in your installed packages and can auto-install the vulns tool if it's not already present.</p>
+                                <p>Yes! Press <kbd>v</kbd> on a formula to scan it via <code>brew vulns</code>. Bold Brew shows the known CVEs sorted by severity and can auto-install the vulns tool if it's not already present.</p>
                             </div>
                         </div>
 
@@ -344,7 +352,7 @@
                                 </div>
                             </div>
                             <div id="faq6" class="faq-answer collapse" data-bs-parent="#faqAccordion">
-                                <p>Yes! Bold Brew has full support for Linux — it's pre-installed in Project Bluefin and Aurora. On Linux, it also supports Flatpak packages alongside Homebrew.</p>
+                                <p>Yes! Bold Brew has full support for Linux — it's pre-installed in Project Bluefin and Aurora. With Flatpak installed, Flathub apps appear in the normal package list next to Homebrew packages; press <kbd>P</kbd> to show only Flatpaks.</p>
                             </div>
                         </div>
 

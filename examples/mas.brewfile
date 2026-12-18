@@ -1,4 +1,7 @@
-tap "homebrew/cask"
+# Mac App Store Brewfile example for bbrew
+# Usage: bbrew -f examples/mas.brewfile
+# Requires: macOS and mas (installed by the brew "mas" entry below)
+
 brew "mas"
 brew "wget"
 cask "firefox"

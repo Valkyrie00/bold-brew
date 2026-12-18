@@ -74,8 +74,7 @@ Brewfile Mode also includes full support for **third-party taps**. Your Brewfile
 
 ```ruby
 # Brewfile example
-tap "homebrew/cask-fonts"
-tap "ublue-os/homebrew-tap"
+tap "ublue-os/tap"
 
 # Core tools
 brew "git"

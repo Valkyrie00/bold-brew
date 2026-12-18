@@ -20,8 +20,8 @@
     <meta property="og:title" content="How to Install and Configure Homebrew on macOS">
     <meta property="og:description" content="Learn how to install and configure Homebrew on macOS. A step-by-step guide to setting up the most popular package manager for macOS.">
     <meta property="og:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
-    <meta property="og:image:width" content="200">
-    <meta property="og:image:height" content="200">
+    <meta property="og:image:width" content="2048">
+    <meta property="og:image:height" content="2048">
     <meta property="og:image:alt" content="Bold Brew Logo">
     <meta property="og:url" content="https://bold-brew.com/blog/install-homebrew-macos.html">
     <meta property="og:type" content="article">
@@ -275,7 +275,7 @@ export HOMEBREW_CORE_GIT_REMOTE=&quot;https://mirrors.tuna.tsinghua.edu.cn/git/h
 </footer>
 
     <!-- Back to top button -->
-    <button class="back-to-top" aria-label="Torna in alto">
+    <button class="back-to-top" aria-label="Back to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
         </svg>
@@ -298,7 +298,7 @@ export HOMEBREW_CORE_GIT_REMOTE=&quot;https://mirrors.tuna.tsinghua.edu.cn/git/h
             });
         }
 
-        // Chiudi il menu mobile quando si clicca su un link
+        // Close the mobile menu when a link is clicked
         document.addEventListener('DOMContentLoaded', function() {
             const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
             const menuToggle = document.getElementById('navbarNav');
@@ -306,13 +306,13 @@ export HOMEBREW_CORE_GIT_REMOTE=&quot;https://mirrors.tuna.tsinghua.edu.cn/git/h
 
             navLinks.forEach(link => {
                 link.addEventListener('click', () => {
-                    if (window.innerWidth < 992) { // Solo su mobile
+                    if (window.innerWidth < 992) { // Mobile only
                         bsCollapse.hide();
                     }
                 });
             });
 
-            // Gestione del pulsante back-to-top
+            // Back-to-top button
             const backToTop = document.querySelector('.back-to-top');
             
             window.addEventListener('scroll', () => {

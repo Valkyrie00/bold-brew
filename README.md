@@ -30,7 +30,8 @@ Homebrew is powerful, but managing hundreds of packages from the command line is
 
 - **See everything at a glance** — installed status, outdated packages, download popularity
 - **Curate with Brewfiles** — load local or remote Brewfiles for themed package collections
-- **Stay secure** — scan packages for CVEs with one keystroke
+- **Act in bulk** — select several packages with `Space` and install, update, remove, or pin them together
+- **Stay secure** — scan formulae for CVEs with one keystroke
 - **Works with Homebrew 4, 5, and 6** — leverages the latest features automatically
 
 ---
@@ -55,16 +56,19 @@ Bold Brew is the **official Terminal UI** for managing Homebrew in [**Project Bl
 ## Features
 
 ### Package Management
-Manage **Homebrew formulae**, **casks**, **Flatpak**, and **Mac App Store** apps from one interface. Install, update, and remove packages with confirmation dialogs and real-time streaming output. On Linux with Flatpak installed, the Flathub apps `[P]` are listed next to Homebrew packages, no Brewfile needed.
+Manage **Homebrew formulae**, **casks**, **Flatpak**, and **Mac App Store** apps from one interface. Install, update, and remove packages with confirmation dialogs and real-time streaming output. On Linux with Flatpak installed, the Flathub apps `[P]` are listed next to Homebrew packages by their app names, no Brewfile needed.
+
+### Multi-Select and Pinning
+Press `Space` to select packages (the cursor moves to the next row and a `Selected: N` counter appears), then `i`, `u`, or `r` to act on all of them at once, after a confirmation that lists their names. The selection survives searching, filtering, and sorting; `Esc` clears it. Press `t` to pin or unpin with `brew pin`: pinned packages are marked `(pinned)` and skipped by update and remove (pinning casks needs Homebrew 5.1.12+).
 
 ### Discovery and Filtering
-Fast search across 15,000+ packages. Filter by installed, outdated, leaves, casks, formulae, or Flatpaks. Sort by download popularity or name. See type indicators `[F]` `[C]` `[M]` `[P]` at a glance.
+Fast search across 15,000+ packages (matches name, display name, and description). Filter by installed, outdated, leaves, casks, formulae, or Flatpaks, and hide packages Homebrew marks as unsupported on your OS or CPU architecture. Sort by downloads, name, or type. See type indicators `[F]` `[C]` `[M]` `[P]` at a glance, and open a package's homepage with `h`.
 
 ### Brewfile Workflows
-Load Brewfiles from local paths or remote URLs. Batch install/remove entire collections. Export your installed packages to a `~/Brewfile` with one keystroke. Supports `brew`, `cask`, `tap`, `mas`, and `flatpak` entries.
+Load Brewfiles from local paths or remote URLs. Batch install/remove entire collections. Supports `brew`, `cask`, `tap`, `mas`, and `flatpak` entries: Mac App Store apps show up in Brewfile mode through their `mas` entries, and tap packages can be listed by full name (`user/repo/name`). Taps listed in a remote Brewfile are added only after you confirm. Export your installed Homebrew formulae and casks (with their taps) to `~/Brewfile` with one keystroke; bbrew asks before overwriting an existing file.
 
 ### Security and Health
-On-demand **vulnerability scanning** via `brew vulns` (press `v`). Deprecated and disabled package warnings with replacement suggestions. Full Homebrew 6.0 compatibility including tap trust and ask mode.
+On-demand **vulnerability scanning** of the highlighted formula via `brew vulns` (press `v`), with results sorted by severity. Deprecated and disabled package warnings with replacement suggestions. Full Homebrew 6.0 compatibility including tap trust and ask mode.
 
 ---
 
@@ -109,7 +113,7 @@ bbrew -f ~/Brewfile
 bbrew -f https://raw.githubusercontent.com/user/repo/main/Brewfile
 ```
 
-See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K8s, etc.).
+See the `examples/` directory for sample Brewfiles: `all.brewfile` (CLI tools, casks, and Mac App Store apps), `ide.Brewfile` (Linux IDE casks from the `ublue-os/tap` tap), `linux.brewfile` (Homebrew plus Flatpak apps), and `mas.brewfile` (Mac App Store apps).
 
 ---
 
@@ -122,8 +126,8 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 |-----|--------|
 | `/` | Search packages |
 | `↑/↓` or `j/k` | Navigate list |
-| `Esc` | Back to table |
-| `?` | Help screen |
+| `Esc` | Back to table; on the table, clears the selection |
+| `?` | Help screen (scroll with `↑/↓`, `j/k`, `PgUp/PgDn`, `Home/End`; any other key closes it) |
 | `q` | Quit |
 
 ### Filters and Sorting
@@ -133,7 +137,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 | `f` | Toggle installed |
 | `o` | Toggle outdated |
 | `l` | Toggle leaves |
-| `p` | Toggle this OS only (hide packages Homebrew marks as macOS- or Linux-only) |
+| `p` | Toggle this OS only (hide packages Homebrew marks as unsupported on this OS or CPU architecture; installed packages stay visible) |
 | `c` | Toggle casks |
 | `F` | Toggle formulae |
 | `P` | Toggle Flatpaks (Linux) |
@@ -143,15 +147,15 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 
 | Key | Action |
 |-----|--------|
-| `Space` | Select/unselect package for bulk `i`/`u`/`r` (`Esc` clears) |
-| `i` | Install selected |
-| `u` | Update selected |
-| `r` | Remove selected |
+| `Space` | Select/unselect package for bulk `i`/`u`/`r`/`t` (`Esc` clears) |
+| `i` | Install the highlighted or selected packages |
+| `u` | Update the highlighted or selected packages |
+| `r` | Remove the highlighted or selected packages |
 | `t` | Pin/unpin: a pinned package stays at its version; update and remove skip it (casks need Homebrew 5.1.12+) |
-| `v` | Vulnerability scan |
+| `v` | Vulnerability scan of the highlighted formula |
 | `h` | Open package homepage |
-| `e` | Export to ~/Brewfile |
-| `Ctrl+U` | Update all outdated |
+| `e` | Export installed Homebrew packages to ~/Brewfile (asks before overwriting) |
+| `Ctrl+U` | Update all (Homebrew, then Flatpak if installed) |
 
 ### Brewfile Mode
 
@@ -192,7 +196,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 
 ## Security
 
-- **`brew vulns`** — On-demand CVE scanning for installed packages (press `v` in the TUI)
+- **`brew vulns`** — On-demand CVE scanning of the highlighted formula (press `v` in the TUI)
 - **govulncheck** — Go dependency vulnerability scanning in CI
 - **gosec** — Static security analysis in CI
 - **Gated releases** — Tests + lint must pass before any release is published

@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /assets/
-Allow: /screenshots/
+Allow: /assets/screenshots/
 Allow: /sitemap.xml
 
 Disallow: /admin/

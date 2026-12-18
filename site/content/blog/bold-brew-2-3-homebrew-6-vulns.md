@@ -29,7 +29,7 @@ If you're already on Homebrew 6, Bold Brew will work out of the box with no conf
 
 Security matters. Bold Brew now integrates with `brew vulns` to detect known CVEs in your installed packages:
 
-- Press **`v`** anywhere to trigger a vulnerability scan
+- Press **`v`** on a formula to scan it for known vulnerabilities
 - Results are displayed inline with severity indicators
 - If `brew vulns` isn't installed, Bold Brew offers to install it automatically
 
@@ -77,11 +77,11 @@ Sorting by downloads is great for discovering widely-used packages you might not
 
 ## Brewfile Export
 
-Export your current selection to a Brewfile:
+Export your installed packages to a Brewfile:
 
 - Press **`e`** to export
 - Saves to `~/Brewfile` in the standard format
-- Respects current filters — export only what you're viewing
+- Includes every installed formula and cask, whatever filter is active
 
 This makes it easy to snapshot your setup for sharing or backup.
 

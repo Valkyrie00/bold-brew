@@ -42,8 +42,10 @@ func NewTheme() *Theme {
 		DefaultTextColor: tcell.ColorDefault,
 		DefaultBgColor:   tcell.ColorDefault,
 
-		// Use standard ANSI colors that work well on both light and dark themes
-		WarningColor: tcell.ColorYellow,
+		// Use standard ANSI colors that work well on both light and dark themes.
+		// ColorOlive is ANSI yellow (SGR 33), which terminal themes adjust for their
+		// background; ColorYellow is bright yellow (SGR 93), unreadable on white.
+		WarningColor: tcell.ColorOlive,
 		SuccessColor: tcell.ColorGreen,
 		ErrorColor:   tcell.ColorRed,
 

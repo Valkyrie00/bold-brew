@@ -30,7 +30,7 @@ func NewDetails(theme *theme.Theme) *Details {
 	details.view.SetBorder(false)
 	details.view.SetBorderPadding(0, 0, 3, 1)
 	details.view.SetDrawFunc(func(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
-		borderStyle := tcell.StyleDefault.Foreground(tcell.ColorWhite)
+		borderStyle := tcell.StyleDefault.Foreground(theme.BorderColor)
 		titleStyle := tcell.StyleDefault.Foreground(theme.TitleColor)
 		for row := y; row < y+height; row++ {
 			screen.SetContent(x, row, tview.Borders.Vertical, nil, borderStyle)
@@ -64,7 +64,7 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 	if pkg.Disabled {
 		healthInline = " [red::b]⚠ DISABLED[-]"
 	} else if pkg.Deprecated {
-		healthInline = " [yellow::b]⚠ DEPRECATED[-]"
+		healthInline = " [olive::b]⚠ DEPRECATED[-]"
 	}
 
 	// Type tag with escaped brackets
@@ -93,14 +93,14 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 		nameLabel = "App ID"
 	}
 	basicInfo := fmt.Sprintf(
-		"[yellow::b]%s[-]\n%s\n"+
+		"[olive::b]%s[-]\n%s\n"+
 			"[blue]• Type:[-] %s %s\n"+
 			"[blue]• %s:[-] %s\n"+
 			"[blue]• Display Name:[-] %s\n"+
 			"[blue]• Version:[-] %s\n"+
 			"[blue]• Status:[-] %s%s\n"+
 			"[blue]• Homepage:[-] %s\n\n"+
-			"[yellow::b]Description[-]\n%s\n%s",
+			"[olive::b]Description[-]\n%s\n%s",
 		pkg.Label(), separator,
 		typeTag, typeLabel,
 		nameLabel, pkg.Name,
@@ -163,7 +163,7 @@ func (d *Details) getHealthInfo(pkg *models.Package) string {
 			date = interfaceToString(pkg.Cask.DisableDate)
 		}
 	} else {
-		title = "[yellow::b]⚠ Package Deprecated[-]"
+		title = "[olive::b]⚠ Package Deprecated[-]"
 		if pkg.Formula != nil {
 			reason = interfaceToString(pkg.Formula.DeprecationReason)
 			date = interfaceToString(pkg.Formula.DeprecationDate)
@@ -207,7 +207,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 	separator := "[dim]────────────────────────[-]"
 
 	if !pkg.LocallyInstalled {
-		return fmt.Sprintf("[yellow::b]Installation[-]\n%s\nNot installed", separator)
+		return fmt.Sprintf("[olive::b]Installation[-]\n%s\nNot installed", separator)
 	}
 
 	// For formulae, show detailed installation info
@@ -225,7 +225,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		}
 
 		return fmt.Sprintf(
-			"[yellow::b]Installation Details[-]\n%s\n"+
+			"[olive::b]Installation Details[-]\n%s\n"+
 				"[blue]• Path:[-] %s\n"+
 				"[blue]• Installed on request:[-] %s\n"+
 				"[blue]• Installed as dependency:[-] %s\n"+
@@ -246,7 +246,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		}
 
 		return fmt.Sprintf(
-			"[yellow::b]Installation Details[-]\n%s\n"+
+			"[olive::b]Installation Details[-]\n%s\n"+
 				"[blue]• Type:[-] Desktop Application\n"+
 				"[blue]• Installed version:[-] %s",
 			separator,
@@ -254,12 +254,12 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		)
 	}
 
-	return fmt.Sprintf("[yellow::b]Installation[-]\n%s\nInstalled", separator)
+	return fmt.Sprintf("[olive::b]Installation[-]\n%s\nInstalled", separator)
 }
 
 func (d *Details) getDependenciesInfo(info *models.Formula) string {
 	separator := "[dim]────────────────────────[-]"
-	title := fmt.Sprintf("[yellow::b]Dependencies[-]\n%s\n", separator)
+	title := fmt.Sprintf("[olive::b]Dependencies[-]\n%s\n", separator)
 
 	if len(info.Dependencies) == 0 {
 		return title + "No dependencies"
@@ -286,7 +286,7 @@ func (d *Details) getAnalyticsInfo(pkg *models.Package) string {
 	p := message.NewPrinter(language.English)
 
 	return fmt.Sprintf(
-		"[yellow::b]Analytics[-]\n%s\n"+
+		"[olive::b]Analytics[-]\n%s\n"+
 			"[blue]• 90d Global Rank:[-] %s\n"+
 			"[blue]• 90d Downloads:[-] %s",
 		separator,
@@ -303,7 +303,7 @@ func (d *Details) getVulnInfo(vulns []models.Vulnerability) string {
 	separator := "[dim]────────────────────────[-]"
 
 	if len(vulns) == 0 {
-		return fmt.Sprintf("[yellow::b]Security[-]\n%s\n[green]✓ No known vulnerabilities[-]", separator)
+		return fmt.Sprintf("[olive::b]Security[-]\n%s\n[green]✓ No known vulnerabilities[-]", separator)
 	}
 
 	var sb strings.Builder
@@ -342,9 +342,9 @@ func vulnSeverityColor(severity string) string {
 	case "MEDIUM", "MODERATE":
 		return "orange"
 	case "LOW":
-		return "yellow"
+		return "olive"
 	default:
-		return "white"
+		return "-"
 	}
 }
 

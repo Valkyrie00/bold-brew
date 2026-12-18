@@ -145,21 +145,19 @@ func (s *InputService) handleSelectedRemove() {
 	s.runSelected(batchOperation{
 		actionVerb:    "Removing",
 		actionTag:     "REMOVE",
-		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
-		skipReason:    "not installed",
+		skipCondition: skipRemoveOrPinned,
+		skipReason:    "not installed or " + pinnedSkipReason,
 		execute:       s.removePackage,
 	}, "Remove")
 }
 
 func (s *InputService) handleSelectedUpdate() {
 	s.runSelected(batchOperation{
-		actionVerb: "Updating",
-		actionTag:  "UPDATE",
-		skipCondition: func(pkg models.Package) bool {
-			return !pkg.LocallyInstalled || pkg.Type == models.PackageTypeMas
-		},
-		skipReason: "not installed or not updatable",
-		execute:    s.updatePackage,
+		actionVerb:    "Updating",
+		actionTag:     "UPDATE",
+		skipCondition: skipUpdateOrPinned,
+		skipReason:    "not installed, not updatable or " + pinnedSkipReason,
+		execute:       s.updatePackage,
 	}, "Update")
 }
 

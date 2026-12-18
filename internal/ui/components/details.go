@@ -57,6 +57,9 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 		if pkg.Outdated {
 			installedStatus = "[orange]Update available[-]"
 		}
+		if pkg.Pinned {
+			installedStatus += " [blue](pinned: press t to unpin)[-]"
+		}
 	}
 
 	// Health warning inline (shown next to status)

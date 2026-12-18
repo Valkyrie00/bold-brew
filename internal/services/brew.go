@@ -61,6 +61,8 @@ type BrewServiceInterface interface {
 	UpdatePackage(info models.Package, output io.Writer) error
 	RemovePackage(info models.Package, output io.Writer) error
 	InstallPackage(info models.Package, output io.Writer) error
+	PinPackage(info models.Package, output io.Writer) error
+	UnpinPackage(info models.Package, output io.Writer) error
 	InstallTap(tapName string, output io.Writer) error
 	IsTapInstalled(tapName string) bool
 }
@@ -119,6 +121,19 @@ func (s *BrewService) RemovePackage(info models.Package, output io.Writer) error
 // InstallPackage installs a package.
 func (s *BrewService) InstallPackage(info models.Package, output io.Writer) error {
 	cmd := brewCommand(packageArgs("install", info)...) // #nosec G204
+	return ExecuteCommand(cmd, output)
+}
+
+// PinPackage holds a package at its installed version (`brew pin`).
+// Casks need Homebrew 5.1.12 or later.
+func (s *BrewService) PinPackage(info models.Package, output io.Writer) error {
+	cmd := brewCommand(packageArgs("pin", info)...) // #nosec G204
+	return ExecuteCommand(cmd, output)
+}
+
+// UnpinPackage lets a pinned package be upgraded and removed again (`brew unpin`).
+func (s *BrewService) UnpinPackage(info models.Package, output io.Writer) error {
+	cmd := brewCommand(packageArgs("unpin", info)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 

@@ -147,6 +147,7 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 | `i` | Install selected |
 | `u` | Update selected |
 | `r` | Remove selected |
+| `t` | Pin/unpin: a pinned package stays at its version; update and remove skip it (casks need Homebrew 5.1.12+) |
 | `v` | Vulnerability scan |
 | `h` | Open package homepage |
 | `e` | Export to ~/Brewfile |

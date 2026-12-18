@@ -35,6 +35,10 @@ type Package struct {
 
 	// For leaves filter (only meaningful for formulae)
 	InstalledOnRequest bool
+
+	// Pinned packages are held at their version: `brew upgrade` skips them
+	// and `brew uninstall` refuses them until they are unpinned.
+	Pinned bool
 }
 
 // Label returns the best human-readable name for UI display.
@@ -80,6 +84,7 @@ func NewPackageFromFormula(f *Formula) Package {
 		Formula:               f,
 		Cask:                  nil,
 		InstalledOnRequest:    installedOnRequest,
+		Pinned:                f.Pinned,
 	}
 }
 
@@ -118,5 +123,12 @@ func NewPackageFromCask(c *Cask) Package {
 		Formula:               nil,
 		Cask:                  c,
 		InstalledOnRequest:    true, // Casks are always explicitly installed
+		Pinned:                c.Pinned,
 	}
+}
+
+// IsPinnable reports whether pkg can be pinned: only installed Homebrew
+// formulae and casks can.
+func (p *Package) IsPinnable() bool {
+	return p.LocallyInstalled && (p.Type == PackageTypeFormula || p.Type == PackageTypeCask)
 }

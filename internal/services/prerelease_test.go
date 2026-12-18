@@ -171,3 +171,29 @@ func TestHasRemoteMatchesExactName(t *testing.T) {
 		t.Error("flathub not found")
 	}
 }
+
+// The header used to offer an "update" whenever the versions differed, even to
+// an older one (homebrew/core lags a few hours behind a release).
+func TestIsNewerVersion(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"2.4.0", "2.3.3", true},
+		{"2.3.3", "2.4.0", false},
+		{"2.4.0", "2.4.0", false},
+		{"2.10.0", "2.9.1", true},
+		{"2.4.1", "2.4", true},
+		{"2.4", "2.4.0", false},
+		{"2.4.0", "2.4.0-SNAPSHOT-abc123", false},
+		{"2.5.0", "2.4.0-3-gabcdef-dirty", true},
+		{"2.4.0", "0.0.1-local", true},
+		{"HEAD", "2.4.0", false},
+		{"2.4.0", "", false},
+	}
+	for _, tt := range tests {
+		if got := isNewerVersion(tt.a, tt.b); got != tt.want {
+			t.Errorf("isNewerVersion(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+	}
+}

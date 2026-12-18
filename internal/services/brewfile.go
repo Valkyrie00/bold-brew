@@ -200,15 +200,26 @@ func extractMasID(line string) string {
 // Tap packages come from the DataProvider. With fetchMissing false (startup) it never
 // runs "brew info", and entries that are not cached yet are shown as placeholders.
 func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
-	result, err := parseBrewfileWithTaps(s.brewfilePath)
+	pkgs, taps, err := s.buildBrewfilePackages(*s.packages, fetchMissing)
 	if err != nil {
 		return err
 	}
-
-	// Store taps for later installation. Only at startup: fetchTapPackages reads
-	// them without the lock, and the Brewfile is not reloaded while running.
+	// The taps are stored once, at startup: the Brewfile is not reloaded while running.
 	if !fetchMissing {
-		s.brewfileTaps = result.Taps
+		s.brewfileTaps = taps
+	}
+	*s.brewfilePackages = pkgs
+	return nil
+}
+
+// buildBrewfilePackages returns the Brewfile's packages, resolved against
+// packages, and its taps. It runs brew, flatpak and mas but changes no
+// AppService state, so a refresh can call it in the background and apply the
+// result on the UI goroutine.
+func (s *AppService) buildBrewfilePackages(packages []models.Package, fetchMissing bool) ([]models.Package, []string, error) {
+	result, err := parseBrewfileWithTaps(s.brewfilePath)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	// Create a map for quick lookup of Brewfile entries
@@ -229,13 +240,14 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 	// Track which packages were found (to avoid duplicates)
 	foundPackages := make(map[string]bool)
 
-	// Get actual installed packages (2 calls total, much faster than per-package checks)
+	// Get actual installed packages (2 calls total, much faster than per-package
+	// checks). Names are tap-qualified for tap packages, like BrewName().
 	installedCasks := s.dataProvider.FetchInstalledCaskNames()
 	installedFormulae := s.dataProvider.FetchInstalledFormulaNames()
 
 	// Filter packages to only include those in the Brewfile
-	*s.brewfilePackages = []models.Package{}
-	for _, pkg := range *s.packages {
+	out := []models.Package{}
+	for _, pkg := range packages {
 		if pkgType, exists := packageMap[pkg.Name]; exists && pkgType == pkg.Type {
 			// Skip if already added (prevent duplicates)
 			if foundPackages[pkg.Name] {
@@ -243,19 +255,21 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 			}
 			// Verify installation status against actual installed lists
 			if pkgType == models.PackageTypeCask {
-				pkg.LocallyInstalled = installedCasks[pkg.Name]
+				pkg.LocallyInstalled = installedCasks[pkg.BrewName()]
 			} else {
-				pkg.LocallyInstalled = installedFormulae[pkg.Name]
+				pkg.LocallyInstalled = installedFormulae[pkg.BrewName()]
 			}
-			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
+			out = append(out, pkg)
 			foundPackages[pkg.Name] = true
 		}
 	}
 
 	// Process Flatpak entries
 	if s.flatpakService.IsFlatpakInstalled() {
-		// Auto-add flathub if missing (ignores error to allow offline/other issues to pass gracefully)
-		_ = s.flatpakService.EnsureFlathubRemote(s.outputWriter())
+		// Auto-add flathub if missing (ignores error to allow offline/other issues to pass gracefully).
+		// Its output is discarded: this also runs before the UI starts, where a write
+		// to the output panel would block forever.
+		_ = s.flatpakService.EnsureFlathubRemote(io.Discard)
 
 		flatpakInstalledMap, err := s.flatpakService.GetInstalledPackages()
 		if err != nil {
@@ -272,7 +286,7 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 			if foundPackages[pkg.Name] {
 				continue
 			}
-			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
+			out = append(out, pkg)
 			foundPackages[pkg.Name] = true
 		}
 	}
@@ -307,7 +321,7 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 				LocallyInstalled:   masInstalledMap[entry.MasID],
 				InstalledOnRequest: true,
 			}
-			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
+			out = append(out, pkg)
 			foundPackages[entry.MasID] = true
 		}
 	}
@@ -324,7 +338,7 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 	if len(tapEntries) > 0 {
 		// Build existing packages map
 		existingPackages := make(map[string]models.Package)
-		for _, pkg := range *s.packages {
+		for _, pkg := range packages {
 			indexPackage(existingPackages, pkg)
 		}
 
@@ -340,29 +354,30 @@ func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 			if foundPackages[pkg.Name] {
 				continue // Already added
 			}
-			// brew list returns short names, and a placeholder's Name is the full name.
-			shortName := pkg.Name[strings.LastIndex(pkg.Name, "/")+1:]
+			// Full names on both sides: a placeholder's Name is the full name, and a
+			// tap package installed under the same short name as a core one (or the
+			// other way round) is not counted as installed.
 			if pkg.Type == models.PackageTypeCask {
-				pkg.LocallyInstalled = installedCasks[shortName]
+				pkg.LocallyInstalled = installedCasks[pkg.BrewName()]
 			} else {
-				pkg.LocallyInstalled = installedFormulae[shortName]
+				pkg.LocallyInstalled = installedFormulae[pkg.BrewName()]
 			}
-			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
+			out = append(out, pkg)
 			foundPackages[pkg.Name] = true
 		}
 	}
 
 	// Sort by name for consistent display
-	sort.Slice(*s.brewfilePackages, func(i, j int) bool {
-		return (*s.brewfilePackages)[i].Name < (*s.brewfilePackages)[j].Name
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Name < out[j].Name
 	})
 
-	return nil
+	return out, result.Taps, nil
 }
 
 // fetchTapPackages fetches info for packages from third-party taps that are not in packages.
 // The caller appends them to s.packages so that loadBrewfilePackages can find them.
-// It runs brew, so it must be called without holding s.mu.
+// It runs brew, so it belongs in the background (forceRefreshResults).
 // Uses the DataProvider to fetch and cache tap package data.
 func (s *AppService) fetchTapPackages(packages []models.Package) []models.Package {
 	if !s.IsBrewfileMode() || len(s.brewfileTaps) == 0 {

@@ -14,9 +14,7 @@ import (
 // ExportBrewfile generates a Brewfile from the currently installed packages.
 // Returns the file path where the Brewfile was written.
 func (s *AppService) ExportBrewfile() (string, error) {
-	s.mu.RLock()
 	packages := s.packages
-	s.mu.RUnlock()
 
 	if packages == nil || len(*packages) == 0 {
 		return "", fmt.Errorf("no packages loaded")

@@ -65,11 +65,9 @@ func (s *AppService) addFlatpaksToList() {
 		return
 	}
 
-	s.mu.Lock()
-	s.packages = withFlatpaks(*s.packages, flatpaks)
-	s.mu.Unlock()
-
+	// Applied on the UI goroutine, which owns the package lists
 	s.app.QueueUpdateDraw(func() {
+		s.packages = withFlatpaks(*s.packages, flatpaks)
 		s.search(s.layout.GetSearch().Field().GetText(), false)
 	})
 }

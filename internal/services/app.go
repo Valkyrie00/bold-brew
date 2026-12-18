@@ -37,7 +37,10 @@ type AppService struct {
 	theme  *theme.Theme
 	layout ui.LayoutInterface
 
-	mu               sync.RWMutex // Protects packages, filteredPackages, brewfilePackages, activeFilter
+	// packages, filteredPackages, brewfilePackages and the selection are owned by
+	// the UI goroutine: background work builds new lists and applies them with
+	// QueueUpdateDraw. refreshMu only keeps refreshes from running concurrently.
+	refreshMu        sync.Mutex
 	packages         *[]models.Package
 	filteredPackages *[]models.Package
 	activeFilter     FilterType
@@ -109,8 +112,6 @@ func (s *AppService) outputWriter() *ui.ThreadSafeWriter {
 }
 
 func (s *AppService) GetBrewfilePackages() *[]models.Package {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	return s.brewfilePackages
 }
 
@@ -151,10 +152,9 @@ func (s *AppService) updateHomeBrew() {
 		s.app.QueueUpdateDraw(func() {
 			s.layout.GetNotifier().ShowError("Could not update Homebrew formulae")
 		})
-		// Still replace the Brewfile placeholders with real package details
-		if s.IsBrewfileMode() {
-			s.forceRefreshResults()
-		}
+		// Still refresh: the installed status comes from a cache that can be an
+		// hour old, and Brewfile placeholders need their package details
+		s.forceRefreshResults()
 		return
 	}
 	// Clear loading message and update results
@@ -202,8 +202,6 @@ func (s *AppService) BuildApp() {
 
 	// Table handler to update the details view when a table row is selected
 	tableSelectionChangedFunc := func(row, _ int) {
-		s.mu.RLock()
-		defer s.mu.RUnlock()
 		if row > 0 && row-1 < len(*s.filteredPackages) {
 			s.showDetails(&(*s.filteredPackages)[row-1])
 		}

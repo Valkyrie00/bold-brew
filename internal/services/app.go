@@ -199,9 +199,7 @@ func (s *AppService) BuildApp() {
 		s.mu.RLock()
 		defer s.mu.RUnlock()
 		if row > 0 && row-1 < len(*s.filteredPackages) {
-			pkg := &(*s.filteredPackages)[row-1]
-			vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
-			s.layout.GetDetails().SetContent(pkg, vulns)
+			s.showDetails(&(*s.filteredPackages)[row-1])
 		}
 	}
 	s.layout.GetTable().View().SetSelectionChangedFunc(tableSelectionChangedFunc)

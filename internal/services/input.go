@@ -435,8 +435,7 @@ func (s *InputService) handleVulnScanEvent() {
 
 			// Refresh details panel with newly cached vulnerability data
 			if stillSelected {
-				cachedVulns, _ := s.appService.vulnsService.GetCachedVulns(info.Name)
-				s.layout.GetDetails().SetContent(&info, cachedVulns)
+				s.appService.showDetails(&info)
 			}
 		})
 	}()
@@ -444,11 +443,8 @@ func (s *InputService) handleVulnScanEvent() {
 
 // isCurrentRow reports whether pkg is the package under the table cursor.
 func (s *InputService) isCurrentRow(pkg models.Package) bool {
-	row, _ := s.layout.GetTable().View().GetSelection()
-	if row <= 0 || row-1 >= len(*s.appService.filteredPackages) {
-		return false
-	}
-	return selectionKey((*s.appService.filteredPackages)[row-1]) == selectionKey(pkg)
+	current, ok := s.appService.packageAtCursor()
+	return ok && selectionKey(current) == selectionKey(pkg)
 }
 
 // handleVulnInstallPrompt asks the user to install brew vulns when it's not available.

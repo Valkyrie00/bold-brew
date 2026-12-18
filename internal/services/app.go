@@ -28,6 +28,8 @@ type AppServiceInterface interface {
 	BuildApp()
 	SetBrewfilePath(path string)
 	IsBrewfileMode() bool
+	SetAutoInstall(enabled bool)
+	AutoInstallResult() (processed, failed int, finished bool)
 	GetBrewfilePackages() *[]models.Package
 }
 
@@ -52,6 +54,12 @@ type AppService struct {
 	brewfilePath     string
 	brewfilePackages *[]models.Package
 	brewfileTaps     []string // Taps required by the Brewfile
+
+	// Install the whole Brewfile at startup and quit when done (--install)
+	autoInstall         bool
+	autoInstallDone     bool
+	autoInstallTried    int
+	autoInstallFailures int
 
 	brewService       BrewServiceInterface
 	flatpakService    FlatpakServiceInterface
@@ -102,6 +110,26 @@ func (s *AppService) GetApp() *tview.Application    { return s.app }
 func (s *AppService) GetLayout() ui.LayoutInterface { return s.layout }
 func (s *AppService) SetBrewfilePath(path string)   { s.brewfilePath = path }
 func (s *AppService) IsBrewfileMode() bool          { return s.brewfilePath != "" }
+func (s *AppService) SetAutoInstall(enabled bool)   { s.autoInstall = enabled }
+
+// AutoInstallResult reports the outcome of the --install run. finished is
+// false when the user quit before it was done.
+func (s *AppService) AutoInstallResult() (processed, failed int, finished bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.autoInstallTried, s.autoInstallFailures, s.autoInstallDone
+}
+
+// runAutoInstall installs every missing Brewfile package without asking, then
+// stops the application so that bbrew exits with a summary.
+func (s *AppService) runAutoInstall() {
+	s.inputService.InstallAllNow(func(processed, failed int) {
+		s.mu.Lock()
+		s.autoInstallTried, s.autoInstallFailures, s.autoInstallDone = processed, failed, true
+		s.mu.Unlock()
+		s.app.Stop()
+	})
+}
 
 // outputWriter returns a thread-safe writer that streams to the output panel.
 func (s *AppService) outputWriter() *ui.ThreadSafeWriter {
@@ -236,6 +264,10 @@ func (s *AppService) BuildApp() {
 		}
 		// Then update Homebrew (which will reload all data including new taps)
 		s.updateHomeBrew()
+		// With --install, install the Brewfile once the package data is fresh
+		if s.autoInstall && s.IsBrewfileMode() {
+			s.runAutoInstall()
+		}
 	}()
 
 	// On systems with Flatpak, add the Flathub apps to the list in the background

@@ -107,7 +107,13 @@ bbrew
 # Load a Brewfile (local or remote)
 bbrew -f ~/Brewfile
 bbrew -f https://raw.githubusercontent.com/user/repo/main/Brewfile
+
+# Install a whole Brewfile without prompts, then exit
+bbrew -f ~/Brewfile --install           # in the TUI
+bbrew -f ~/Brewfile --install --no-tui  # no TUI, for scripts and CI
 ```
+
+With `--no-tui`, bbrew prints one tab-separated line per Brewfile entry on stdout (`status`, `kind`, `name`, `detail`, where status is `ok`, `skipped` or `failed`) and the output of brew, flatpak and mas on stderr. With `--install`, the exit status is 0 when everything is installed, 1 when an entry failed, and 2 for usage or Brewfile errors.
 
 See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K8s, etc.).
 

@@ -15,6 +15,7 @@ type Cask struct {
 	InstalledTime         *int64             `json:"installed_time"` // Unix timestamp
 	Outdated              bool               `json:"outdated"`
 	AutoUpdates           bool               `json:"auto_updates"` // App updates itself; Homebrew's version lags behind
+	Pinned                bool               `json:"pinned"`       // Held at its version by `brew pin --cask` (Homebrew 5.1.12+)
 	SHA256                string             `json:"sha256"`
 	SupportedPlatforms    []string           `json:"supported_platforms"` // e.g. "sonoma", "x86_64_linux"; empty if unknown
 	Deprecated            bool               `json:"deprecated"`

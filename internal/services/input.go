@@ -79,6 +79,7 @@ type InputService struct {
 	ActionInstall         *InputAction
 	ActionUpdate          *InputAction
 	ActionRemove          *InputAction
+	ActionPin             *InputAction
 	ActionUpdateAll       *InputAction
 	ActionInstallAll      *InputAction
 	ActionRemoveAll       *InputAction
@@ -162,6 +163,10 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		Key: tcell.KeyRune, Rune: 'r', KeySlug: "r", Name: "Remove",
 		Action: s.handleRemovePackageEvent,
 	}
+	s.ActionPin = &InputAction{
+		Key: tcell.KeyRune, Rune: 't', KeySlug: "t", Name: "Pin/Unpin",
+		Action: s.handlePinEvent, HideFromLegend: true,
+	}
 	s.ActionUpdateAll = &InputAction{
 		Key: tcell.KeyCtrlU, Rune: 0, KeySlug: "ctrl+u", Name: "Update All",
 		Action: s.handleUpdateAllPackagesEvent, HideFromLegend: true,
@@ -192,7 +197,7 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		s.ActionSearch, s.ActionFilterInstalled, s.ActionFilterOutdated,
 		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae, s.ActionFilterFlatpaks,
 		s.ActionSort, s.ActionOpenHomepage, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
-		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
+		s.ActionUpdate, s.ActionRemove, s.ActionPin, s.ActionUpdateAll, s.ActionHelp,
 		s.ActionBack, s.ActionQuit, s.ActionToggleSelection,
 	}
 	// The platform toggle is a filter key without a legend entry.
@@ -577,6 +582,10 @@ func (s *InputService) handleRemovePackageEvent() {
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
+		if info.Pinned {
+			s.layout.GetNotifier().ShowWarning(fmt.Sprintf("%s is pinned: press t to unpin it before removing", info.Label()))
+			return
+		}
 		s.showModal(
 			fmt.Sprintf("Are you sure you want to remove the package: %s?", info.Label()),
 			func() {
@@ -613,6 +622,10 @@ func (s *InputService) handleUpdatePackageEvent() {
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
+		if info.Pinned {
+			s.layout.GetNotifier().ShowWarning(fmt.Sprintf("%s is pinned: press t to unpin it before updating", info.Label()))
+			return
+		}
 		s.showModal(
 			fmt.Sprintf("Are you sure you want to update the package: %s?", info.Label()),
 			func() {
@@ -784,8 +797,8 @@ func (s *InputService) handleRemoveAllPackagesEvent() {
 	s.handleBatchPackageOperation(batchOperation{
 		actionVerb:    "Removing",
 		actionTag:     "REMOVE",
-		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
-		skipReason:    "not installed",
+		skipCondition: skipRemoveOrPinned,
+		skipReason:    "not installed or " + pinnedSkipReason,
 		execute:       s.removePackage,
 	})
 }

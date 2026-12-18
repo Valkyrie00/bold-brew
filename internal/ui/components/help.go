@@ -165,6 +165,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatKey("i", "Install selected"))
 	sb.WriteString(h.formatKey("u", "Update selected"))
 	sb.WriteString(h.formatKey("r", "Remove selected"))
+	sb.WriteString(h.formatKey("t", "Pin/unpin (updates skip pinned)"))
 	sb.WriteString(h.formatKey("v", "Vulnerability scan"))
 	sb.WriteString(h.formatKey("e", "Export Brewfile"))
 	sb.WriteString(h.formatKey("Ctrl+U", "Update all"))

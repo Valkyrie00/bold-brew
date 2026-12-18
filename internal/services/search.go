@@ -295,6 +295,9 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		}
 
 		// Version cell
+		if info.Pinned {
+			version += " (pinned)"
+		}
 		versionCell := tview.NewTableCell(version).SetSelectable(true)
 		if info.LocallyInstalled && info.Outdated {
 			versionCell.SetTextColor(tcell.ColorOrange)

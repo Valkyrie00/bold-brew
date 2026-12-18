@@ -65,10 +65,10 @@ Press `Space` to select packages (the cursor moves to the next row and a `Select
 Fast search across 15,000+ packages (matches name, display name, and description). Filter by installed, outdated, leaves, casks, formulae, or Flatpaks, and hide packages Homebrew marks as unsupported on your OS or CPU architecture. Sort by downloads, name, or type. See type indicators `[F]` `[C]` `[M]` `[P]` at a glance, and open a package's homepage with `h`.
 
 ### Brewfile Workflows
-Load Brewfiles from local paths or remote URLs. Batch install/remove entire collections. Supports `brew`, `cask`, `tap`, `mas`, and `flatpak` entries: Mac App Store apps show up in Brewfile mode through their `mas` entries, and tap packages can be listed by full name (`user/repo/name`). Taps listed in a remote Brewfile are added only after you confirm. Export your installed Homebrew formulae and casks (with their taps) to `~/Brewfile` with one keystroke; bbrew asks before overwriting an existing file.
+Load Brewfiles from local paths or remote URLs. Batch install/remove entire collections. Supports `brew`, `cask`, `tap`, `mas`, and `flatpak` entries: Mac App Store apps show up in Brewfile mode through their `mas` entries, and tap packages can be listed by full name (`user/repo/name`). Like `brew bundle`, tap lines accept a clone URL and `trusted: true` (Homebrew 7 only loads trusted taps). Taps listed in a remote Brewfile are added only after you confirm. Export your installed Homebrew formulae and casks (with their taps) to `~/Brewfile` with one keystroke; bbrew asks before overwriting an existing file.
 
 ### Security and Health
-On-demand **vulnerability scanning** of the highlighted formula via `brew vulns` (press `v`), with results sorted by severity. Deprecated and disabled package warnings with replacement suggestions. Full Homebrew 6.0 compatibility including tap trust and ask mode.
+On-demand **vulnerability scanning** of the highlighted formula via `brew vulns` (press `v`), with results sorted by severity. Deprecated and disabled package warnings with replacement suggestions. Works with Homebrew 6 and 7, including ask mode and tap trust (through `trusted: true` on tap lines).
 
 ---
 
@@ -185,7 +185,7 @@ See the `examples/` directory for sample Brewfiles: `all.brewfile` (CLI tools, c
 | Homebrew | Support | Highlights |
 |----------|---------|------------|
 | 4.x – 5.x | Full | JSON v1 API, standard operations |
-| **6.0+** | Full + Enhanced | JSON v2, tap trust, ask mode, `brew vulns` |
+| **6.0+** | Full + Enhanced | JSON v2, ask mode, `brew vulns`, tap trust via `trusted: true` |
 
 | Platform | Support |
 |----------|---------|

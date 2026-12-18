@@ -212,6 +212,8 @@
 <li><strong>Faster start:</strong> the list appears right away, with placeholders for tap packages while their info loads</li>
 <li><strong>Full names:</strong> tap packages listed by full name, such as <code>cask &quot;ublue-os/tap/framework-tool&quot;</code>, now resolve correctly, and install, update, and remove use the tap-qualified name, so a tap package that shares its name with a core one is never installed from core</li>
 <li><strong>Remote taps:</strong> when a remote Brewfile (<code>bbrew -f https://...</code>) lists taps, Bold Brew asks before adding them. Only load Brewfiles you trust</li>
+<li><strong>Tap options:</strong> like <code>brew bundle</code>, a tap line can give a clone URL and <code>trusted: true</code>, which trusts the tap after adding it (Homebrew 7 refuses to load formulae from untrusted taps). <code>homebrew/core</code> and <code>homebrew/cask</code> are built in and skipped</li>
+<li><strong>Mac App Store:</strong> <code>mas</code> needs your password to install or remove apps, so Bold Brew suspends the TUI while it runs and you type it in the terminal</li>
 <li><strong>Export:</strong> <code>e</code> now writes the taps of your tap formulae and casks and uses tap-qualified names, like <code>brew bundle dump</code>, and asks before overwriting an existing <code>~/Brewfile</code></li>
 </ul>
 <h2>Readable on Light Terminals</h2>

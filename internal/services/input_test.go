@@ -5,6 +5,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"bbrew/internal/models"
 	"bbrew/internal/ui"
 	"bbrew/internal/ui/theme"
 )
@@ -51,5 +52,36 @@ func TestHandleKeyEventInput_Bindings(t *testing.T) {
 				t.Errorf("event passed through = %v, want %v", passedThrough, tt.want == "")
 			}
 		})
+	}
+}
+
+func TestIsCurrentRow(t *testing.T) {
+	packages := []models.Package{
+		{Name: "curl", FullName: "curl", Type: models.PackageTypeFormula},
+		{Name: "consul-template", FullName: "hashicorp/tap/consul-template", Type: models.PackageTypeFormula},
+		{Name: "firefox", FullName: "firefox", Type: models.PackageTypeCask},
+	}
+	layout := ui.NewLayout(theme.NewTheme())
+	s := &InputService{
+		layout:     layout,
+		appService: &AppService{layout: layout, filteredPackages: &packages},
+	}
+	coreClash := models.Package{Name: "consul-template", FullName: "consul-template", Type: models.PackageTypeFormula}
+
+	s.layout.GetTable().View().Select(2, 0) // row 0 is the header
+
+	if !s.isCurrentRow(packages[1]) {
+		t.Error("the package under the cursor is not reported as current")
+	}
+	if s.isCurrentRow(packages[0]) {
+		t.Error("a package on another row is reported as current")
+	}
+	if s.isCurrentRow(coreClash) {
+		t.Error("a core formula sharing the short name is reported as current")
+	}
+
+	s.layout.GetTable().View().Select(0, 0)
+	if s.isCurrentRow(packages[0]) {
+		t.Error("the header row is reported as a package")
 	}
 }

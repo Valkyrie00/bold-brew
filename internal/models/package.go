@@ -15,6 +15,7 @@ type Package struct {
 	// Common fields
 	Name                  string      // Formula.Name or Cask.Token
 	DisplayName           string      // Formula.FullName or Cask.Name[0]
+	FullName              string      // Tap-qualified name (Formula.FullName or Cask.FullToken)
 	Description           string      // desc
 	Homepage              string      // homepage
 	Version               string      // versions.stable or version
@@ -45,6 +46,15 @@ func (p *Package) Label() string {
 	return p.Name
 }
 
+// BrewName returns the name to pass to brew: the tap-qualified name when known,
+// so a tap package is never confused with a core one sharing its short name.
+func (p *Package) BrewName() string {
+	if p.FullName != "" {
+		return p.FullName
+	}
+	return p.Name
+}
+
 // NewPackageFromFormula creates a Package from a Formula.
 func NewPackageFromFormula(f *Formula) Package {
 	installedOnRequest := false
@@ -55,6 +65,7 @@ func NewPackageFromFormula(f *Formula) Package {
 	return Package{
 		Name:                  f.Name,
 		DisplayName:           f.FullName,
+		FullName:              f.FullName,
 		Description:           f.Description,
 		Homepage:              f.Homepage,
 		Version:               f.Versions.Stable,
@@ -92,6 +103,7 @@ func NewPackageFromCask(c *Cask) Package {
 	return Package{
 		Name:                  c.Token,
 		DisplayName:           displayName,
+		FullName:              c.FullToken,
 		Description:           c.Description,
 		Homepage:              c.Homepage,
 		Version:               c.Version,

@@ -1,0 +1,32 @@
+{
+  "findings": [
+    {
+      "formula": "libxml2",
+      "version": "2.15.4",
+      "tag": "2.15.4",
+      "repo_url": "https://gitlab.gnome.org/GNOME/libxml2",
+      "vulnerabilities": [
+        {
+          "id": "OSV-2021-777",
+          "severity": "HIGH",
+          "summary": "Heap-use-after-free in xmlAddNextSibling",
+          "aliases": [],
+          "fixed_versions": []
+        },
+        {
+          "id": "OSV-2024-698",
+          "severity": "HIGH",
+          "summary": "Heap-use-after-free in xmlCharEncCloseFunc",
+          "aliases": [],
+          "fixed_versions": []
+        }
+      ],
+      "patched": []
+    }
+  ],
+  "skipped_formulae": [],
+  "checked": 1,
+  "complete": true,
+  "outdated_without_sbom": [],
+  "unscanned_formulae": {}
+}

@@ -12,9 +12,46 @@ import (
 )
 
 // search filters the packages based on the search text and the current filter state.
+// When the list is rebuilt in place (new sort order, refresh after an action), the
+// cursor stays on the same package if it is still listed.
 func (s *AppService) search(searchText string, scrollToTop bool) {
+	current, hasCurrent := s.packageAtCursor()
 	*s.filteredPackages = s.filterPackages(searchText)
+
+	if !scrollToTop && hasCurrent {
+		if i := s.indexOfPackage(current); i >= 0 {
+			s.layout.GetTable().View().Select(i+1, 0)
+		}
+	}
 	s.setResults(s.filteredPackages, scrollToTop)
+}
+
+// packageAtCursor returns the package in the selected table row, if any.
+func (s *AppService) packageAtCursor() (models.Package, bool) {
+	row, _ := s.layout.GetTable().View().GetSelection()
+	if row <= 0 || row-1 >= len(*s.filteredPackages) {
+		return models.Package{}, false
+	}
+	return (*s.filteredPackages)[row-1], true
+}
+
+// indexOfPackage returns the position of pkg in the filtered list, or -1.
+func (s *AppService) indexOfPackage(pkg models.Package) int {
+	key := selectionKey(pkg)
+	return slices.IndexFunc(*s.filteredPackages, func(p models.Package) bool {
+		return selectionKey(p) == key
+	})
+}
+
+// showDetails shows pkg in the details panel with its cached scan results, or
+// clears the panel when pkg is nil.
+func (s *AppService) showDetails(pkg *models.Package) {
+	if pkg == nil {
+		s.layout.GetDetails().SetContent(nil, nil)
+		return
+	}
+	vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
+	s.layout.GetDetails().SetContent(pkg, vulns)
 }
 
 // filterPackages returns the packages matching the active filter and search text,
@@ -141,13 +178,19 @@ func (s *AppService) forceRefreshResults() {
 	_ = s.dataProvider.SetupData(true)
 	newPackages := s.dataProvider.GetPackages()
 
+	// Fetch tap info before locking: "brew info" is slow and the UI reads under this lock
+	var tapPackages []models.Package
+	if s.IsBrewfileMode() {
+		tapPackages = s.fetchTapPackages(*newPackages)
+	}
+
 	// If in Brewfile mode, load tap packages and verify installed status
 	s.mu.Lock()
 	s.packages = newPackages
 
 	if s.IsBrewfileMode() {
-		s.fetchTapPackages()
-		_ = s.loadBrewfilePackages()
+		*s.packages = append(*s.packages, tapPackages...)
+		_ = s.loadBrewfilePackages(true)
 		*s.filteredPackages = *s.brewfilePackages
 	} else {
 		installedCasks := s.dataProvider.FetchInstalledCaskNames()
@@ -252,11 +295,21 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 	if len(*data) > 0 && scrollToTop {
 		s.layout.GetTable().View().Select(1, 0)
 		s.layout.GetTable().View().ScrollToBeginning()
-		pkg := &(*data)[0]
-		vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
-		s.layout.GetDetails().SetContent(pkg, vulns)
-	} else if len(*data) == 0 {
-		s.layout.GetDetails().SetContent(nil, nil)
+		s.showDetails(&(*data)[0])
+	} else if len(*data) > 0 {
+		// The table was rebuilt in place (new sort order, refresh after an
+		// install or removal). search() keeps the cursor on the same package when
+		// it is still listed; otherwise the selected row may hold another package,
+		// or be past the end of a shorter list. Keep the selection on a valid row
+		// and show the package that i/r/u will act on.
+		row, _ := s.layout.GetTable().View().GetSelection()
+		if row < 1 || row > len(*data) {
+			row = max(1, min(row, len(*data)))
+			s.layout.GetTable().View().Select(row, 0)
+		}
+		s.showDetails(&(*data)[row-1])
+	} else {
+		s.showDetails(nil)
 	}
 
 	s.updateCounter()

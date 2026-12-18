@@ -9,8 +9,9 @@
 //
 // Execution sequence (Brewfile mode only):
 //
-//  1. Boot() → loadBrewfilePackages()
-//     Initial load using cached tap data for fast startup.
+//  1. Boot() → loadBrewfilePackages(false)
+//     Initial load using cached tap data for fast startup. Tap packages that are
+//     not cached yet are listed as placeholders.
 //
 //  2. BuildApp() → goroutine:
 //     a) installBrewfileTapsAtStartup()
@@ -18,7 +19,7 @@
 //     b) updateHomeBrew() → forceRefreshResults()
 //     Refreshes Homebrew data and reloads packages.
 //
-//  3. forceRefreshResults() → fetchTapPackages() + loadBrewfilePackages()
+//  3. forceRefreshResults() → fetchTapPackages() + loadBrewfilePackages(true)
 //     Fetches fresh tap package info and rebuilds the package list.
 package services
 
@@ -196,15 +197,19 @@ func extractMasID(line string) string {
 }
 
 // loadBrewfilePackages parses the Brewfile and creates a filtered package list.
-// Uses the DataProvider to load tap packages from cache or fetch via brew info.
-func (s *AppService) loadBrewfilePackages() error {
+// Tap packages come from the DataProvider. With fetchMissing false (startup) it never
+// runs "brew info", and entries that are not cached yet are shown as placeholders.
+func (s *AppService) loadBrewfilePackages(fetchMissing bool) error {
 	result, err := parseBrewfileWithTaps(s.brewfilePath)
 	if err != nil {
 		return err
 	}
 
-	// Store taps for later installation
-	s.brewfileTaps = result.Taps
+	// Store taps for later installation. Only at startup: fetchTapPackages reads
+	// them without the lock, and the Brewfile is not reloaded while running.
+	if !fetchMissing {
+		s.brewfileTaps = result.Taps
+	}
 
 	// Create a map for quick lookup of Brewfile entries
 	packageMap := make(map[string]models.PackageType)
@@ -320,21 +325,27 @@ func (s *AppService) loadBrewfilePackages() error {
 		// Build existing packages map
 		existingPackages := make(map[string]models.Package)
 		for _, pkg := range *s.packages {
-			existingPackages[pkg.Name] = pkg
+			indexPackage(existingPackages, pkg)
 		}
 
-		// Use DataProvider to load tap packages (from cache only at startup, no fetch)
-		tapPackages, _ := s.dataProvider.GetTapPackages(tapEntries, existingPackages, false)
+		var tapPackages []models.Package
+		if fetchMissing {
+			tapPackages, _ = s.dataProvider.GetTapPackages(tapEntries, existingPackages, false)
+		} else {
+			tapPackages = s.dataProvider.GetCachedTapPackages(tapEntries, existingPackages)
+		}
 
 		// Add tap packages to brewfilePackages, updating installed status (avoid duplicates)
 		for _, pkg := range tapPackages {
 			if foundPackages[pkg.Name] {
 				continue // Already added
 			}
+			// brew list returns short names, and a placeholder's Name is the full name.
+			shortName := pkg.Name[strings.LastIndex(pkg.Name, "/")+1:]
 			if pkg.Type == models.PackageTypeCask {
-				pkg.LocallyInstalled = installedCasks[pkg.Name]
+				pkg.LocallyInstalled = installedCasks[shortName]
 			} else {
-				pkg.LocallyInstalled = installedFormulae[pkg.Name]
+				pkg.LocallyInstalled = installedFormulae[shortName]
 			}
 			*s.brewfilePackages = append(*s.brewfilePackages, pkg)
 			foundPackages[pkg.Name] = true
@@ -349,34 +360,41 @@ func (s *AppService) loadBrewfilePackages() error {
 	return nil
 }
 
-// fetchTapPackages fetches info for packages from third-party taps and adds them to s.packages.
-// This is called after taps are installed so that loadBrewfilePackages can find them.
+// fetchTapPackages fetches info for packages from third-party taps that are not in packages.
+// The caller appends them to s.packages so that loadBrewfilePackages can find them.
+// It runs brew, so it must be called without holding s.mu.
 // Uses the DataProvider to fetch and cache tap package data.
-func (s *AppService) fetchTapPackages() {
+func (s *AppService) fetchTapPackages(packages []models.Package) []models.Package {
 	if !s.IsBrewfileMode() || len(s.brewfileTaps) == 0 {
-		return
+		return nil
 	}
 
 	result, err := parseBrewfileWithTaps(s.brewfilePath)
 	if err != nil {
-		return
+		return nil
 	}
 
 	// Build a map of existing packages for quick lookup
 	existingPackages := make(map[string]models.Package)
-	for _, pkg := range *s.packages {
-		existingPackages[pkg.Name] = pkg
+	for _, pkg := range packages {
+		indexPackage(existingPackages, pkg)
 	}
 
 	// Use DataProvider to fetch all tap packages (force download to get fresh data)
 	tapPackages, _ := s.dataProvider.GetTapPackages(result.Packages, existingPackages, true)
 
-	// Add tap packages to s.packages (avoiding duplicates)
+	var missing []models.Package
 	for _, pkg := range tapPackages {
-		if _, exists := existingPackages[pkg.Name]; !exists {
-			*s.packages = append(*s.packages, pkg)
+		// Match on the full name: a tap formula can share its short name with a core one.
+		key := pkg.FullName
+		if key == "" {
+			key = pkg.Name
+		}
+		if _, exists := existingPackages[key]; !exists {
+			missing = append(missing, pkg)
 		}
 	}
+	return missing
 }
 
 // installBrewfileTapsAtStartup installs any missing taps from the Brewfile at app startup.

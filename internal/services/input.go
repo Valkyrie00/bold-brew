@@ -416,8 +416,14 @@ func (s *InputService) handleVulnScanEvent() {
 		vulns, err := s.appService.vulnsService.ScanPackage(info.Name, s.outputWriter())
 
 		s.appService.app.QueueUpdateDraw(func() {
+			// The scan takes a while: only refresh the details if the user is still on this package
+			stillSelected := s.isCurrentRow(info)
+
 			if err != nil {
 				s.layout.GetNotifier().ShowError(fmt.Sprintf("Vuln scan failed: %v", err))
+				if stillSelected {
+					s.layout.GetDetails().SetContent(&info, nil) // drop any earlier result
+				}
 				return
 			}
 
@@ -428,10 +434,17 @@ func (s *InputService) handleVulnScanEvent() {
 			}
 
 			// Refresh details panel with newly cached vulnerability data
-			cachedVulns, _ := s.appService.vulnsService.GetCachedVulns(info.Name)
-			s.layout.GetDetails().SetContent(&info, cachedVulns)
+			if stillSelected {
+				s.appService.showDetails(&info)
+			}
 		})
 	}()
+}
+
+// isCurrentRow reports whether pkg is the package under the table cursor.
+func (s *InputService) isCurrentRow(pkg models.Package) bool {
+	current, ok := s.appService.packageAtCursor()
+	return ok && selectionKey(current) == selectionKey(pkg)
 }
 
 // handleVulnInstallPrompt asks the user to install brew vulns when it's not available.

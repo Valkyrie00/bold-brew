@@ -42,6 +42,15 @@ func brewCommandContext(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// packageArgs builds the brew arguments for a package action. It uses the
+// tap-qualified name, so a tap package never resolves to a core one.
+func packageArgs(verb string, info models.Package) []string {
+	if info.Type == models.PackageTypeCask {
+		return []string{verb, "--cask", info.BrewName()}
+	}
+	return []string{verb, info.BrewName()}
+}
+
 // BrewServiceInterface defines the contract for Homebrew operations.
 // BrewService is a pure executor of brew commands - it does NOT hold data.
 // For data retrieval, use DataProviderInterface.
@@ -97,34 +106,19 @@ func (s *BrewService) UpdateAllPackages(output io.Writer) error {
 
 // UpdatePackage upgrades a specific package.
 func (s *BrewService) UpdatePackage(info models.Package, output io.Writer) error {
-	var cmd *exec.Cmd
-	if info.Type == models.PackageTypeCask {
-		cmd = brewCommand("upgrade", "--cask", info.Name) // #nosec G204
-	} else {
-		cmd = brewCommand("upgrade", info.Name) // #nosec G204
-	}
+	cmd := brewCommand(packageArgs("upgrade", info)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
 // RemovePackage uninstalls a package.
 func (s *BrewService) RemovePackage(info models.Package, output io.Writer) error {
-	var cmd *exec.Cmd
-	if info.Type == models.PackageTypeCask {
-		cmd = brewCommand("uninstall", "--cask", info.Name) // #nosec G204
-	} else {
-		cmd = brewCommand("uninstall", info.Name) // #nosec G204
-	}
+	cmd := brewCommand(packageArgs("uninstall", info)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 
 // InstallPackage installs a package.
 func (s *BrewService) InstallPackage(info models.Package, output io.Writer) error {
-	var cmd *exec.Cmd
-	if info.Type == models.PackageTypeCask {
-		cmd = brewCommand("install", "--cask", info.Name) // #nosec G204
-	} else {
-		cmd = brewCommand("install", info.Name) // #nosec G204
-	}
+	cmd := brewCommand(packageArgs("install", info)...) // #nosec G204
 	return ExecuteCommand(cmd, output)
 }
 

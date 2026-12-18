@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"sync"
@@ -60,6 +61,8 @@ type AppService struct {
 	dataProvider      DataProviderInterface // Direct access for Brewfile operations
 	selfUpdateService SelfUpdateServiceInterface
 	inputService      InputServiceInterface
+
+	diag io.Writer // CLI mode: command output goes here instead of the TUI
 }
 
 // NewAppService creates a new instance of AppService with initialized components.
@@ -103,8 +106,12 @@ func (s *AppService) GetLayout() ui.LayoutInterface { return s.layout }
 func (s *AppService) SetBrewfilePath(path string)   { s.brewfilePath = path }
 func (s *AppService) IsBrewfileMode() bool          { return s.brewfilePath != "" }
 
-// outputWriter returns a thread-safe writer that streams to the output panel.
-func (s *AppService) outputWriter() *ui.ThreadSafeWriter {
+// outputWriter returns where command output goes: the CLI's diagnostics
+// writer when set, otherwise a thread-safe writer for the output panel.
+func (s *AppService) outputWriter() io.Writer {
+	if s.diag != nil {
+		return s.diag
+	}
 	return ui.NewThreadSafeWriter(s.app, s.layout.GetOutput().View())
 }
 

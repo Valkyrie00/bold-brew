@@ -114,6 +114,41 @@ See the `examples/` directory for ready-to-use Brewfiles (dev tools, AI tools, K
 ---
 
 <details>
+<summary><strong>Command Line (scripts and other frontends)</strong></summary>
+
+The same package actions run without the TUI. They never prompt or read stdin, so scripts, launchers such as Raycast, and other frontends can call them.
+
+```sh
+bbrew list [--installed] [--outdated] [--type T] [--json]
+bbrew install [--type T] [--json] <name>...
+bbrew remove  [--type T] [--json] <name>...
+bbrew update  [--type T] [--json] <name>...
+bbrew update --all [--type T] [--json]
+```
+
+- `--type` is `formula`, `cask`, `flatpak` or `mas`. Without it, a name matches a Homebrew formula or cask by short or tap-qualified name (`user/repo/name`), then a Flatpak app ID. Mac App Store apps need `--type mas` and the numeric app ID.
+- Results go to stdout: one tab-separated line per package (`status`, `type`, `name`, `reason`), or one JSON document with `--json`. Progress and the output of brew, flatpak and mas go to stderr.
+- Each package gets a status: `ok`, `skipped` (already installed, not installed, or nothing to update), `failed` or `not_found`.
+- Exit codes: `0` when every package succeeded or was skipped, `1` when one failed or was not found (or Homebrew is missing), `2` for usage errors.
+- `update --all` upgrades each outdated Homebrew package on its own, so each gets a result, then runs one `flatpak update` (reported as `all`).
+- The CLI does not run `brew update`. Run it first if you need fresh outdated information.
+
+```sh
+$ bbrew install sl --json
+{
+  "command": "install",
+  "ok": true,
+  "results": [
+    { "name": "sl", "type": "formula", "status": "ok" }
+  ]
+}
+```
+
+</details>
+
+---
+
+<details>
 <summary><strong>Keyboard Shortcuts</strong></summary>
 
 ### Navigation

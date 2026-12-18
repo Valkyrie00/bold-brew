@@ -51,6 +51,7 @@ func (a *InputAction) matches(event *tcell.EventKey) bool {
 type InputServiceInterface interface {
 	HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKey
 	EnableBrewfileMode()
+	InstallAllNow(done func(processed, failed int))
 }
 
 // InputService implements the InputServiceInterface and handles key events for the application.
@@ -719,64 +720,89 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 func (s *InputService) runBatch(packages []models.Package, op batchOperation, message string) {
 	s.showModal(message, func() {
 		s.closeModal()
-		s.layout.GetOutput().Clear()
-		go func() {
-			current := 0
-			failed := 0
-			total := len(packages)
-
-			for _, pkg := range packages {
-				current++
-				pkgName := pkg.Label() // Capture for closures
-
-				if op.skipCondition(pkg) {
-					s.appService.app.QueueUpdateDraw(func() {
-						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("[%d/%d] Skipping %s (%s)", current, total, pkgName, op.skipReason))
-						fmt.Fprintf(s.layout.GetOutput().View(), "[SKIP] %s (%s)\n", pkgName, op.skipReason)
-					})
-					continue
-				}
-
-				s.appService.app.QueueUpdateDraw(func() {
-					s.layout.GetNotifier().ShowWarning(fmt.Sprintf("[%d/%d] %s %s...", current, total, op.actionVerb, pkgName))
-					fmt.Fprintf(s.layout.GetOutput().View(), "\n[%s] %s %s...\n", op.actionTag, op.actionVerb, pkgName)
-				})
-
-				if err := op.execute(pkg); err != nil {
-					failed++
-					s.appService.app.QueueUpdateDraw(func() {
-						s.layout.GetNotifier().ShowError(fmt.Sprintf("[%d/%d] Failed to process %s", current, total, pkgName))
-						fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] Failed to process %s: %v\n", pkgName, err)
-					})
-					continue
-				}
-
-				s.appService.app.QueueUpdateDraw(func() {
-					fmt.Fprintf(s.layout.GetOutput().View(), "[SUCCESS] %s processed successfully\n", pkgName)
-				})
-			}
-
-			s.appService.app.QueueUpdateDraw(func() {
-				if failed > 0 {
-					s.layout.GetNotifier().ShowError(fmt.Sprintf("Completed with %d failure(s) out of %d packages", failed, total))
-					return
-				}
-				s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Completed! Processed %d packages", total))
-			})
-			s.appService.forceRefreshResults()
-		}()
+		go s.executeBatch(packages, op, nil)
 	}, s.closeModal)
 }
 
-// handleInstallAllPackagesEvent is called when the user presses the install all key (Ctrl+A).
-func (s *InputService) handleInstallAllPackagesEvent() {
-	s.handleBatchPackageOperation(batchOperation{
+// executeBatch applies op to each package in order, without asking. It blocks
+// until the batch is done, so call it from a goroutine. done, when set, gets
+// the number of processed and failed packages after the final refresh.
+func (s *InputService) executeBatch(packages []models.Package, op batchOperation, done func(processed, failed int)) {
+	s.appService.app.QueueUpdateDraw(func() {
+		s.layout.GetOutput().Clear()
+	})
+
+	current := 0
+	failed := 0
+	processed := 0
+	total := len(packages)
+
+	for _, pkg := range packages {
+		current++
+		pkgName := pkg.Label() // Capture for closures
+
+		if op.skipCondition(pkg) {
+			s.appService.app.QueueUpdateDraw(func() {
+				s.layout.GetNotifier().ShowWarning(fmt.Sprintf("[%d/%d] Skipping %s (%s)", current, total, pkgName, op.skipReason))
+				fmt.Fprintf(s.layout.GetOutput().View(), "[SKIP] %s (%s)\n", pkgName, op.skipReason)
+			})
+			continue
+		}
+
+		processed++
+		s.appService.app.QueueUpdateDraw(func() {
+			s.layout.GetNotifier().ShowWarning(fmt.Sprintf("[%d/%d] %s %s...", current, total, op.actionVerb, pkgName))
+			fmt.Fprintf(s.layout.GetOutput().View(), "\n[%s] %s %s...\n", op.actionTag, op.actionVerb, pkgName)
+		})
+
+		if err := op.execute(pkg); err != nil {
+			failed++
+			s.appService.app.QueueUpdateDraw(func() {
+				s.layout.GetNotifier().ShowError(fmt.Sprintf("[%d/%d] Failed to process %s", current, total, pkgName))
+				fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] Failed to process %s: %v\n", pkgName, err)
+			})
+			continue
+		}
+
+		s.appService.app.QueueUpdateDraw(func() {
+			fmt.Fprintf(s.layout.GetOutput().View(), "[SUCCESS] %s processed successfully\n", pkgName)
+		})
+	}
+
+	s.appService.app.QueueUpdateDraw(func() {
+		if failed > 0 {
+			s.layout.GetNotifier().ShowError(fmt.Sprintf("Completed with %d failure(s) out of %d packages", failed, total))
+			return
+		}
+		s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Completed! Processed %d packages", total))
+	})
+	s.appService.forceRefreshResults()
+	if done != nil {
+		done(processed, failed)
+	}
+}
+
+// installAllOperation installs the Brewfile packages that are not installed yet.
+func (s *InputService) installAllOperation() batchOperation {
+	return batchOperation{
 		actionVerb:    "Installing",
 		actionTag:     "INSTALL",
 		skipCondition: func(pkg models.Package) bool { return pkg.LocallyInstalled },
 		skipReason:    "already installed",
 		execute:       s.installPackage,
-	})
+	}
+}
+
+// handleInstallAllPackagesEvent is called when the user presses the install all key (Ctrl+A).
+func (s *InputService) handleInstallAllPackagesEvent() {
+	s.handleBatchPackageOperation(s.installAllOperation())
+}
+
+// InstallAllNow installs every Brewfile package that is not installed yet,
+// without asking (bbrew -f <file> --install). It blocks until done, then calls
+// done with the number of packages it tried to install and how many failed.
+func (s *InputService) InstallAllNow(done func(processed, failed int)) {
+	s.executeBatch(*s.appService.GetBrewfilePackages(), s.installAllOperation(), done)
 }
 
 // handleRemoveAllPackagesEvent is called when the user presses the remove all key (Ctrl+R).

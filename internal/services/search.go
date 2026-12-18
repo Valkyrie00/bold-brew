@@ -3,6 +3,7 @@ package services
 import (
 	"bbrew/internal/models"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -11,7 +12,51 @@ import (
 )
 
 // search filters the packages based on the search text and the current filter state.
+// When the list is rebuilt in place (new sort order, refresh after an action), the
+// cursor stays on the same package if it is still listed.
 func (s *AppService) search(searchText string, scrollToTop bool) {
+	current, hasCurrent := s.packageAtCursor()
+	*s.filteredPackages = s.filterPackages(searchText)
+
+	if !scrollToTop && hasCurrent {
+		if i := s.indexOfPackage(current); i >= 0 {
+			s.layout.GetTable().View().Select(i+1, 0)
+		}
+	}
+	s.setResults(s.filteredPackages, scrollToTop)
+}
+
+// packageAtCursor returns the package in the selected table row, if any.
+func (s *AppService) packageAtCursor() (models.Package, bool) {
+	row, _ := s.layout.GetTable().View().GetSelection()
+	if row <= 0 || row-1 >= len(*s.filteredPackages) {
+		return models.Package{}, false
+	}
+	return (*s.filteredPackages)[row-1], true
+}
+
+// indexOfPackage returns the position of pkg in the filtered list, or -1.
+func (s *AppService) indexOfPackage(pkg models.Package) int {
+	key := selectionKey(pkg)
+	return slices.IndexFunc(*s.filteredPackages, func(p models.Package) bool {
+		return selectionKey(p) == key
+	})
+}
+
+// showDetails shows pkg in the details panel with its cached scan results, or
+// clears the panel when pkg is nil.
+func (s *AppService) showDetails(pkg *models.Package) {
+	if pkg == nil {
+		s.layout.GetDetails().SetContent(nil, nil)
+		return
+	}
+	vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
+	s.layout.GetDetails().SetContent(pkg, vulns)
+}
+
+// filterPackages returns the packages matching the active filter and search text,
+// ordered by the active sort mode. The source list is never modified.
+func (s *AppService) filterPackages(searchText string) []models.Package {
 	var filteredList []models.Package
 	uniquePackages := make(map[string]bool)
 
@@ -22,11 +67,12 @@ func (s *AppService) search(searchText string, scrollToTop bool) {
 		sourceList = s.brewfilePackages
 	}
 
-	// Apply active filter on the source list
-	sourceList = s.applyFilter(sourceList)
+	// Apply the platform toggle and the active filter on the source list
+	sourceList = s.applyFilter(s.applyPlatformFilter(sourceList))
 
 	if searchText == "" {
-		filteredList = *sourceList
+		// Copy so that sorting does not reorder the source list
+		filteredList = slices.Clone(*sourceList)
 	} else {
 		searchTextLower := strings.ToLower(searchText)
 		for _, info := range *sourceList {
@@ -42,8 +88,24 @@ func (s *AppService) search(searchText string, scrollToTop bool) {
 	}
 
 	s.applySortOrder(filteredList)
-	*s.filteredPackages = filteredList
-	s.setResults(s.filteredPackages, scrollToTop)
+	return filteredList
+}
+
+// typeSortRank returns the group position of a package type for SortByType,
+// matching the order users think of them: formulae, casks, then app stores.
+func typeSortRank(t models.PackageType) int {
+	switch t {
+	case models.PackageTypeFormula:
+		return 0
+	case models.PackageTypeCask:
+		return 1
+	case models.PackageTypeMas:
+		return 2
+	case models.PackageTypeFlatpak:
+		return 3
+	default:
+		return 4
+	}
 }
 
 // applySortOrder sorts the list in place based on the active sort mode.
@@ -55,8 +117,17 @@ func (s *AppService) applySortOrder(list []models.Package) {
 			return list[i].Analytics90dDownloads > list[j].Analytics90dDownloads
 		})
 	case models.SortByName:
+		// Sort by the name shown in the table, so MAS and Flatpak apps sort by
+		// their app name rather than their ID
 		sort.Slice(list, func(i, j int) bool {
-			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+			return strings.ToLower(list[i].Label()) < strings.ToLower(list[j].Label())
+		})
+	case models.SortByType:
+		sort.Slice(list, func(i, j int) bool {
+			if ri, rj := typeSortRank(list[i].Type), typeSortRank(list[j].Type); ri != rj {
+				return ri < rj
+			}
+			return strings.ToLower(list[i].Label()) < strings.ToLower(list[j].Label())
 		})
 	default: // SortNone - no sorting
 	}
@@ -67,6 +138,33 @@ func (s *AppService) CycleSortMode() models.SortMode {
 	s.activeSort = s.activeSort.Next()
 	s.search(s.layout.GetSearch().Field().GetText(), false)
 	return s.activeSort
+}
+
+// applyPlatformFilter hides packages Homebrew marks as unsupported on this OS
+// when the toggle is on. Installed packages always stay visible.
+func (s *AppService) applyPlatformFilter(sourceList *[]models.Package) *[]models.Package {
+	if !s.hideOtherOS {
+		return sourceList
+	}
+
+	filteredSource := &[]models.Package{}
+	for _, info := range *sourceList {
+		if info.LocallyInstalled || info.SupportsPlatform(s.goos, s.goarch) {
+			*filteredSource = append(*filteredSource, info)
+		}
+	}
+	return filteredSource
+}
+
+// osDisplayName returns a short name for the OS bbrew runs on.
+func osDisplayName(goos string) string {
+	if goos == "darwin" {
+		return "macOS"
+	}
+	if goos == "linux" {
+		return "Linux"
+	}
+	return goos
 }
 
 // applyFilter filters packages based on the active filter type.
@@ -91,6 +189,8 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 			include = info.Type == models.PackageTypeCask
 		case FilterFormulae:
 			include = info.Type == models.PackageTypeFormula
+		case FilterFlatpaks:
+			include = info.Type == models.PackageTypeFlatpak
 		}
 		if include {
 			*filteredSource = append(*filteredSource, info)
@@ -101,17 +201,29 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 
 // forceRefreshResults forces a refresh of the Homebrew formulae and cask data and updates the results in the UI.
 func (s *AppService) forceRefreshResults() {
+	// Read the Flatpak install status before taking the lock: it runs flatpak.
+	var flatpaks []models.Package
+	if s.browsesFlatpaks() {
+		flatpaks = s.loadFlatpakPackages()
+	}
+
 	// Force refresh all data to get up-to-date versions and installed status
 	_ = s.dataProvider.SetupData(true)
 	newPackages := s.dataProvider.GetPackages()
+
+	// Fetch tap info before locking: "brew info" is slow and the UI reads under this lock
+	var tapPackages []models.Package
+	if s.IsBrewfileMode() {
+		tapPackages = s.fetchTapPackages(*newPackages)
+	}
 
 	// If in Brewfile mode, load tap packages and verify installed status
 	s.mu.Lock()
 	s.packages = newPackages
 
 	if s.IsBrewfileMode() {
-		s.fetchTapPackages()
-		_ = s.loadBrewfilePackages()
+		*s.packages = append(*s.packages, tapPackages...)
+		_ = s.loadBrewfilePackages(true)
 		*s.filteredPackages = *s.brewfilePackages
 	} else {
 		installedCasks := s.dataProvider.FetchInstalledCaskNames()
@@ -123,6 +235,9 @@ func (s *AppService) forceRefreshResults() {
 			} else {
 				pkg.LocallyInstalled = installedFormulae[pkg.Name]
 			}
+		}
+		if flatpaks != nil {
+			s.packages = withFlatpaks(*s.packages, flatpaks)
 		}
 		*s.filteredPackages = *s.packages
 	}
@@ -139,6 +254,8 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 
 	headers := [5]string{"Type", "Name", "Version", "Description", "Downloads"}
 	switch s.activeSort {
+	case models.SortByType:
+		headers[0] += " ▼"
 	case models.SortByName:
 		headers[1] += " ▼"
 	case models.SortByDownloads:
@@ -174,7 +291,7 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		case info.Disabled:
 			nameCell.SetTextColor(tcell.ColorRed)
 		case info.Deprecated:
-			nameCell.SetTextColor(tcell.ColorYellow)
+			nameCell.SetTextColor(tcell.ColorOlive)
 		case info.LocallyInstalled:
 			nameCell.SetTextColor(tcell.ColorGreen)
 		}
@@ -202,24 +319,41 @@ func (s *AppService) setResults(data *[]models.Package, scrollToTop bool) {
 		s.layout.GetTable().View().SetCell(i+1, 2, versionCell.SetExpansion(0))
 		s.layout.GetTable().View().SetCell(i+1, 3, tview.NewTableCell(desc).SetSelectable(true).SetExpansion(1))
 		s.layout.GetTable().View().SetCell(i+1, 4, downloadsCell.SetExpansion(0))
+		if s.isSelected(info) {
+			s.layout.GetTable().HighlightRow(i+1, true)
+		}
 	}
 
 	// Update the details view with the first item in the list
 	if len(*data) > 0 && scrollToTop {
 		s.layout.GetTable().View().Select(1, 0)
 		s.layout.GetTable().View().ScrollToBeginning()
-		pkg := &(*data)[0]
-		vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
-		s.layout.GetDetails().SetContent(pkg, vulns)
-	} else if len(*data) == 0 {
-		s.layout.GetDetails().SetContent(nil, nil)
+		s.showDetails(&(*data)[0])
+	} else if len(*data) > 0 {
+		// The table was rebuilt in place (new sort order, refresh after an
+		// install or removal). search() keeps the cursor on the same package when
+		// it is still listed; otherwise the selected row may hold another package,
+		// or be past the end of a shorter list. Keep the selection on a valid row
+		// and show the package that i/r/u will act on.
+		row, _ := s.layout.GetTable().View().GetSelection()
+		if row < 1 || row > len(*data) {
+			row = max(1, min(row, len(*data)))
+			s.layout.GetTable().View().Select(row, 0)
+		}
+		s.showDetails(&(*data)[row-1])
+	} else {
+		s.showDetails(nil)
 	}
 
-	// Update the filter counter
+	s.updateCounter()
+}
+
+// updateCounter refreshes the total, filtered and selected counters next to the search field.
+func (s *AppService) updateCounter() {
 	// In Brewfile mode, show total Brewfile packages instead of all packages
 	totalCount := len(*s.packages)
 	if s.IsBrewfileMode() {
 		totalCount = len(*s.brewfilePackages)
 	}
-	s.layout.GetSearch().UpdateCounter(totalCount, len(*s.filteredPackages))
+	s.layout.GetSearch().UpdateCounter(totalCount, len(*s.filteredPackages), len(s.selected))
 }

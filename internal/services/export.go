@@ -28,29 +28,37 @@ func (s *AppService) ExportBrewfile() (string, error) {
 
 	tapSet := make(map[string]bool)
 
+	// addTap records the tap of a package from a third-party tap, given its
+	// full name ("user/repo/name"). Core packages have no slash in it.
+	addTap := func(fullName string) {
+		parts := strings.SplitN(fullName, "/", 3)
+		if len(parts) < 3 {
+			return
+		}
+		tap := parts[0] + "/" + parts[1]
+		if !tapSet[tap] {
+			tapSet[tap] = true
+			taps = append(taps, tap)
+		}
+	}
+
 	for _, pkg := range *packages {
 		if !pkg.LocallyInstalled {
 			continue
 		}
 
+		// Like `brew bundle dump`, write tap packages by their tap-qualified name, so
+		// one that shares its short name with a core package is not installed from core.
+		name := pkg.BrewName()
 		switch pkg.Type {
 		case models.PackageTypeCask:
-			casks = append(casks, pkg.Name)
+			casks = append(casks, name)
 		case models.PackageTypeFormula:
-			formulae = append(formulae, pkg.Name)
-			if pkg.Formula != nil && strings.Contains(pkg.Formula.FullName, "/") {
-				parts := strings.SplitN(pkg.Formula.FullName, "/", 3)
-				if len(parts) >= 3 {
-					tap := parts[0] + "/" + parts[1]
-					if !tapSet[tap] {
-						tapSet[tap] = true
-						taps = append(taps, tap)
-					}
-				}
-			}
+			formulae = append(formulae, name)
 		default:
 			continue
 		}
+		addTap(name)
 	}
 
 	sort.Strings(taps)

@@ -39,6 +39,8 @@ func (m *Modal) View() *tview.Modal {
 
 func (m *Modal) Build(text string, confirmFunc func(), cancelFunc func()) *tview.Modal {
 	m.view.ClearButtons()
+	// The modal is reused: always start on Confirm instead of the last focused button
+	m.view.SetFocus(0)
 	m.view.
 		SetText(text).
 		// Add padding to button labels with spaces for better visual appearance

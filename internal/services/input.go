@@ -3,6 +3,7 @@ package services
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -21,6 +22,7 @@ const (
 	FilterLeaves
 	FilterCasks
 	FilterFormulae
+	FilterFlatpaks
 )
 
 // InputAction represents a user action that can be triggered by a key event.
@@ -31,6 +33,19 @@ type InputAction struct {
 	KeySlug        string
 	Action         func()
 	HideFromLegend bool // If true, this action won't appear in the legend bar
+}
+
+// matches reports whether a key event triggers this action. Rune bindings ignore
+// Alt/Ctrl/Meta combinations (Shift is allowed, e.g. "F"), so an unbound combo
+// like Alt+x does not fall through to some other action.
+func (a *InputAction) matches(event *tcell.EventKey) bool {
+	if a.Key != event.Key() {
+		return false
+	}
+	if a.Key != tcell.KeyRune {
+		return true
+	}
+	return a.Rune == event.Rune() && event.Modifiers()&(tcell.ModAlt|tcell.ModCtrl|tcell.ModMeta) == 0
 }
 
 // InputServiceInterface defines the interface for handling user input actions.
@@ -56,7 +71,10 @@ type InputService struct {
 	ActionFilterLeaves    *InputAction
 	ActionFilterCasks     *InputAction
 	ActionFilterFormulae  *InputAction
+	ActionFilterFlatpaks  *InputAction
+	ActionHideOtherOS     *InputAction
 	ActionSort            *InputAction
+	ActionOpenHomepage    *InputAction
 	ActionExport          *InputAction
 	ActionVulnScan        *InputAction
 	ActionInstall         *InputAction
@@ -68,6 +86,7 @@ type InputService struct {
 	ActionHelp            *InputAction
 	ActionBack            *InputAction
 	ActionQuit            *InputAction
+	ActionToggleSelection *InputAction
 }
 
 var NewInputService = func(appService *AppService, brewService BrewServiceInterface, flatpakService FlatpakServiceInterface) InputServiceInterface {
@@ -76,6 +95,11 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		layout:         appService.GetLayout(),
 		brewService:    brewService,
 		flatpakService: flatpakService,
+	}
+
+	s.ActionToggleSelection = &InputAction{
+		Key: tcell.KeyRune, Rune: ' ', KeySlug: "space", Name: "Select",
+		Action: s.handleToggleSelectionEvent, HideFromLegend: true,
 	}
 
 	// Initialize actions with key bindings and handlers
@@ -107,9 +131,21 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 		Key: tcell.KeyRune, Rune: 'F', KeySlug: "F", Name: "Formulae",
 		Action: s.handleFilterFormulaeEvent, HideFromLegend: true,
 	}
+	s.ActionFilterFlatpaks = &InputAction{
+		Key: tcell.KeyRune, Rune: 'P', KeySlug: "P", Name: "Flatpaks",
+		Action: s.handleFilterFlatpaksEvent, HideFromLegend: true,
+	}
+	s.ActionHideOtherOS = &InputAction{
+		Key: tcell.KeyRune, Rune: 'p', KeySlug: "p", Name: "This OS Only",
+		Action: s.handleHideOtherOSEvent, HideFromLegend: true,
+	}
 	s.ActionSort = &InputAction{
 		Key: tcell.KeyRune, Rune: 's', KeySlug: "s", Name: "Sort",
 		Action: s.handleSortEvent,
+	}
+	s.ActionOpenHomepage = &InputAction{
+		Key: tcell.KeyRune, Rune: 'h', KeySlug: "h", Name: "Homepage",
+		Action: s.handleOpenHomepageEvent, HideFromLegend: true,
 	}
 	s.ActionExport = &InputAction{
 		Key: tcell.KeyRune, Rune: 'e', KeySlug: "e", Name: "Export",
@@ -159,11 +195,13 @@ var NewInputService = func(appService *AppService, brewService BrewServiceInterf
 	// Build keyActions slice (InstallAll/RemoveAll added dynamically in Brewfile mode)
 	s.keyActions = []*InputAction{
 		s.ActionSearch, s.ActionFilterInstalled, s.ActionNotInstalled, s.ActionFilterOutdated,
-		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae,
-		s.ActionSort, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
+		s.ActionFilterLeaves, s.ActionFilterCasks, s.ActionFilterFormulae, s.ActionFilterFlatpaks,
+		s.ActionSort, s.ActionOpenHomepage, s.ActionExport, s.ActionVulnScan, s.ActionInstall,
 		s.ActionUpdate, s.ActionRemove, s.ActionUpdateAll, s.ActionHelp,
-		s.ActionBack, s.ActionQuit,
+		s.ActionBack, s.ActionQuit, s.ActionToggleSelection,
 	}
+	// The platform toggle is a filter key without a legend entry.
+	s.keyActions = append(s.keyActions, s.ActionHideOtherOS)
 
 	// Convert keyActions to legend entries
 	s.updateLegendEntries()
@@ -206,17 +244,15 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 		return event
 	}
 
+	// Space only toggles selection in the table; elsewhere (e.g. modals) it keeps its default behavior.
+	if event.Key() == tcell.KeyRune && event.Rune() == ' ' && !s.layout.GetTable().View().HasFocus() {
+		return event
+	}
+
 	for _, input := range s.keyActions {
-		if event.Modifiers() == tcell.ModNone && input.Key == event.Key() && input.Rune == event.Rune() { // Check Rune
-			if input.Action != nil {
-				input.Action()
-				return nil
-			}
-		} else if event.Modifiers() != tcell.ModNone && input.Key == event.Key() { // Check Key only
-			if input.Action != nil {
-				input.Action()
-				return nil
-			}
+		if input.Action != nil && input.matches(event) {
+			input.Action()
+			return nil
 		}
 	}
 
@@ -225,6 +261,10 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 
 // handleBack is called when the user presses the back key (Esc).
 func (s *InputService) handleBack() {
+	// Esc also closes modals, and cancelling one must keep the selection.
+	if s.layout.GetTable().View().HasFocus() {
+		s.appService.clearSelection()
+	}
 	s.appService.GetApp().SetRoot(s.layout.Root(), true)
 	s.appService.GetApp().SetFocus(s.layout.GetTable().View())
 }
@@ -256,6 +296,20 @@ func (s *InputService) handleHelpEvent() {
 	s.appService.GetApp().SetRoot(helpPages, true)
 }
 
+// handleHideOtherOSEvent toggles hiding packages that Homebrew marks as
+// unsupported on this OS (for example macOS-only casks on Linux).
+func (s *InputService) handleHideOtherOSEvent() {
+	s.appService.hideOtherOS = !s.appService.hideOtherOS
+	osName := osDisplayName(s.appService.goos)
+	if s.appService.hideOtherOS {
+		s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Showing only packages for %s", osName))
+	} else {
+		s.layout.GetNotifier().ShowSuccess("Showing packages for all platforms")
+	}
+	s.updateFilterUI()
+	s.appService.search(s.layout.GetSearch().Field().GetText(), true)
+}
+
 // handleFilterEvent toggles the filter for packages based on the provided filter type.
 func (s *InputService) handleFilterEvent(filterType FilterType) {
 	// Toggle: if same filter is active, turn it off; otherwise switch to new filter
@@ -274,6 +328,15 @@ func (s *InputService) handleFilterEvent(filterType FilterType) {
 func (s *InputService) updateFilterUI() {
 	s.layout.GetLegend().SetLegend(s.legendEntries, "")
 
+	// Every label below ends in "): "; add the platform toggle to it when on.
+	defer func() {
+		if s.appService.hideOtherOS {
+			field := s.layout.GetSearch().Field()
+			osName := osDisplayName(s.appService.goos)
+			field.SetLabel(strings.TrimSuffix(field.GetLabel(), "): ") + ", " + osName + " only): ")
+		}
+	}()
+
 	// Map filter types to their display config
 	filterConfig := map[FilterType]struct {
 		suffix  string
@@ -285,6 +348,7 @@ func (s *InputService) updateFilterUI() {
 		FilterLeaves:       {"Leaves", s.ActionFilterLeaves.KeySlug},
 		FilterCasks:        {"Casks", s.ActionFilterCasks.KeySlug},
 		FilterFormulae:     {"Formulae", s.ActionFilterFormulae.KeySlug},
+		FilterFlatpaks:     {"Flatpaks", s.ActionFilterFlatpaks.KeySlug},
 	}
 
 	baseLabel := "Search"
@@ -340,10 +404,34 @@ func (s *InputService) handleFilterFormulaeEvent() {
 	s.handleFilterEvent(FilterFormulae)
 }
 
-// handleSortEvent cycles through sort modes (Downloads → Name → Installed).
+// handleFilterFlatpaksEvent toggles the filter for Flatpak apps only
+func (s *InputService) handleFilterFlatpaksEvent() {
+	s.handleFilterEvent(FilterFlatpaks)
+}
+
+// handleSortEvent cycles through sort modes (None → Downloads → Name → Type).
 func (s *InputService) handleSortEvent() {
 	newSort := s.appService.CycleSortMode()
 	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Sort: %s", newSort))
+}
+
+// handleOpenHomepageEvent opens the homepage of the selected package in the default browser.
+func (s *InputService) handleOpenHomepageEvent() {
+	row, _ := s.layout.GetTable().View().GetSelection()
+	if row <= 0 || row-1 >= len(*s.appService.filteredPackages) {
+		return
+	}
+
+	info := (*s.appService.filteredPackages)[row-1]
+	if info.Homepage == "" {
+		s.layout.GetNotifier().ShowWarning("No homepage available for this package")
+		return
+	}
+	if err := openBrowser(info.Homepage); err != nil {
+		s.layout.GetNotifier().ShowError(fmt.Sprintf("Failed to open browser: %v", err))
+		return
+	}
+	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Opening homepage for %s...", info.Label()))
 }
 
 // handleExportEvent exports installed packages to ~/Brewfile.
@@ -383,8 +471,14 @@ func (s *InputService) handleVulnScanEvent() {
 		vulns, err := s.appService.vulnsService.ScanPackage(info.Name, s.outputWriter())
 
 		s.appService.app.QueueUpdateDraw(func() {
+			// The scan takes a while: only refresh the details if the user is still on this package
+			stillSelected := s.isCurrentRow(info)
+
 			if err != nil {
 				s.layout.GetNotifier().ShowError(fmt.Sprintf("Vuln scan failed: %v", err))
+				if stillSelected {
+					s.layout.GetDetails().SetContent(&info, nil) // drop any earlier result
+				}
 				return
 			}
 
@@ -395,10 +489,17 @@ func (s *InputService) handleVulnScanEvent() {
 			}
 
 			// Refresh details panel with newly cached vulnerability data
-			cachedVulns, _ := s.appService.vulnsService.GetCachedVulns(info.Name)
-			s.layout.GetDetails().SetContent(&info, cachedVulns)
+			if stillSelected {
+				s.appService.showDetails(&info)
+			}
 		})
 	}()
+}
+
+// isCurrentRow reports whether pkg is the package under the table cursor.
+func (s *InputService) isCurrentRow(pkg models.Package) bool {
+	current, ok := s.appService.packageAtCursor()
+	return ok && selectionKey(current) == selectionKey(pkg)
 }
 
 // handleVulnInstallPrompt asks the user to install brew vulns when it's not available.
@@ -444,6 +545,11 @@ func (s *InputService) closeModal() {
 
 // handleInstallPackageEvent is called when the user presses the installation key (i).
 func (s *InputService) handleInstallPackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedInstall()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -456,15 +562,7 @@ func (s *InputService) handleInstallPackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Installing %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.InstallPackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						err = s.appService.masService.InstallApp(info, s.outputWriter())
-					default:
-						err = s.brewService.InstallPackage(info, s.outputWriter())
-					}
+					err := s.installPackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -483,6 +581,11 @@ func (s *InputService) handleInstallPackageEvent() {
 
 // handleRemovePackageEvent is called when the user presses the removal key (r).
 func (s *InputService) handleRemovePackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedRemove()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -495,15 +598,7 @@ func (s *InputService) handleRemovePackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Removing %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.RemovePackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						err = s.appService.masService.RemoveApp(info, s.outputWriter())
-					default:
-						err = s.brewService.RemovePackage(info, s.outputWriter())
-					}
+					err := s.removePackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -522,6 +617,11 @@ func (s *InputService) handleRemovePackageEvent() {
 
 // handleUpdatePackageEvent is called when the user presses the update key (u).
 func (s *InputService) handleUpdatePackageEvent() {
+	if s.appService.hasSelection() {
+		s.handleSelectedUpdate()
+		return
+	}
+
 	row, _ := s.layout.GetTable().View().GetSelection()
 	if row > 0 && row-1 < len(*s.appService.filteredPackages) {
 		info := (*s.appService.filteredPackages)[row-1]
@@ -534,16 +634,7 @@ func (s *InputService) handleUpdatePackageEvent() {
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Updating %s...", info.Label()))
 					})
-					var err error
-					switch info.Type {
-					case models.PackageTypeFlatpak:
-						err = s.flatpakService.UpdatePackage(info, s.outputWriter())
-					case models.PackageTypeMas:
-						// MAS apps are updated through the App Store; no CLI update supported
-						err = nil
-					default:
-						err = s.brewService.UpdatePackage(info, s.outputWriter())
-					}
+					err := s.updatePackage(info)
 
 					s.appService.app.QueueUpdateDraw(func() {
 						if err != nil {
@@ -633,16 +724,22 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 	message := fmt.Sprintf("%s all packages from Brewfile?\n\nTotal: %d packages\nTo process: %d",
 		op.actionVerb, len(packages), actionable)
 
+	s.runBatch(packages, op, message)
+}
+
+// runBatch asks for confirmation and then applies op to each package in order.
+func (s *InputService) runBatch(packages []models.Package, op batchOperation, message string) {
 	s.showModal(message, func() {
 		s.closeModal()
 		s.layout.GetOutput().Clear()
 		go func() {
 			current := 0
+			failed := 0
 			total := len(packages)
 
 			for _, pkg := range packages {
 				current++
-				pkgName := pkg.Name // Capture for closures
+				pkgName := pkg.Label() // Capture for closures
 
 				if op.skipCondition(pkg) {
 					s.appService.app.QueueUpdateDraw(func() {
@@ -658,6 +755,7 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 				})
 
 				if err := op.execute(pkg); err != nil {
+					failed++
 					s.appService.app.QueueUpdateDraw(func() {
 						s.layout.GetNotifier().ShowError(fmt.Sprintf("[%d/%d] Failed to process %s", current, total, pkgName))
 						fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] Failed to process %s: %v\n", pkgName, err)
@@ -671,6 +769,10 @@ func (s *InputService) handleBatchPackageOperation(op batchOperation) {
 			}
 
 			s.appService.app.QueueUpdateDraw(func() {
+				if failed > 0 {
+					s.layout.GetNotifier().ShowError(fmt.Sprintf("Completed with %d failure(s) out of %d packages", failed, total))
+					return
+				}
 				s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Completed! Processed %d packages", total))
 			})
 			s.appService.forceRefreshResults()
@@ -685,16 +787,7 @@ func (s *InputService) handleInstallAllPackagesEvent() {
 		actionTag:     "INSTALL",
 		skipCondition: func(pkg models.Package) bool { return pkg.LocallyInstalled },
 		skipReason:    "already installed",
-		execute: func(pkg models.Package) error {
-			switch pkg.Type {
-			case models.PackageTypeFlatpak:
-				return s.flatpakService.InstallPackage(pkg, s.outputWriter())
-			case models.PackageTypeMas:
-				return s.appService.masService.InstallApp(pkg, s.outputWriter())
-			default:
-				return s.brewService.InstallPackage(pkg, s.outputWriter())
-			}
-		},
+		execute:       s.installPackage,
 	})
 }
 
@@ -705,15 +798,6 @@ func (s *InputService) handleRemoveAllPackagesEvent() {
 		actionTag:     "REMOVE",
 		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
 		skipReason:    "not installed",
-		execute: func(pkg models.Package) error {
-			switch pkg.Type {
-			case models.PackageTypeFlatpak:
-				return s.flatpakService.RemovePackage(pkg, s.outputWriter())
-			case models.PackageTypeMas:
-				return s.appService.masService.RemoveApp(pkg, s.outputWriter())
-			default:
-				return s.brewService.RemovePackage(pkg, s.outputWriter())
-			}
-		},
+		execute:       s.removePackage,
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -40,8 +41,12 @@ type AppService struct {
 	packages         *[]models.Package
 	filteredPackages *[]models.Package
 	activeFilter     FilterType
+	hideOtherOS      bool   // Hide packages Homebrew marks as unsupported on this OS
+	goos             string // runtime.GOOS, overridable in tests
+	goarch           string // runtime.GOARCH, overridable in tests; "" checks the OS only
 	activeSort       models.SortMode
 	brewVersion      string
+	selected         map[string]bool // Multi-selected packages, see selection.go
 
 	// Brewfile support
 	brewfilePath     string
@@ -73,6 +78,8 @@ var NewAppService = func() AppServiceInterface {
 		packages:         new([]models.Package),
 		filteredPackages: new([]models.Package),
 		activeFilter:     FilterNone,
+		goos:             runtime.GOOS,
+		goarch:           runtime.GOARCH,
 		brewVersion:      "-",
 
 		brewfilePath:     "",
@@ -127,7 +134,7 @@ func (s *AppService) Boot() (err error) {
 
 	// If Brewfile is specified, parse it and filter packages
 	if s.IsBrewfileMode() {
-		if err = s.loadBrewfilePackages(); err != nil {
+		if err = s.loadBrewfilePackages(false); err != nil {
 			return fmt.Errorf("failed to load Brewfile: %v", err)
 		}
 	}
@@ -144,6 +151,10 @@ func (s *AppService) updateHomeBrew() {
 		s.app.QueueUpdateDraw(func() {
 			s.layout.GetNotifier().ShowError("Could not update Homebrew formulae")
 		})
+		// Still replace the Brewfile placeholders with real package details
+		if s.IsBrewfileMode() {
+			s.forceRefreshResults()
+		}
 		return
 	}
 	// Clear loading message and update results
@@ -194,9 +205,7 @@ func (s *AppService) BuildApp() {
 		s.mu.RLock()
 		defer s.mu.RUnlock()
 		if row > 0 && row-1 < len(*s.filteredPackages) {
-			pkg := &(*s.filteredPackages)[row-1]
-			vulns, _ := s.vulnsService.GetCachedVulns(pkg.Name)
-			s.layout.GetDetails().SetContent(pkg, vulns)
+			s.showDetails(&(*s.filteredPackages)[row-1])
 		}
 	}
 	s.layout.GetTable().View().SetSelectionChangedFunc(tableSelectionChangedFunc)
@@ -228,6 +237,11 @@ func (s *AppService) BuildApp() {
 		// Then update Homebrew (which will reload all data including new taps)
 		s.updateHomeBrew()
 	}()
+
+	// On systems with Flatpak, add the Flathub apps to the list in the background
+	if s.browsesFlatpaks() {
+		go s.addFlatpaksToList()
+	}
 
 	// Set initial results based on mode
 	if s.IsBrewfileMode() {

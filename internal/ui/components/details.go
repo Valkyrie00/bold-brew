@@ -3,7 +3,9 @@ package components
 import (
 	"bbrew/internal/models"
 	"bbrew/internal/ui/theme"
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
@@ -28,7 +30,7 @@ func NewDetails(theme *theme.Theme) *Details {
 	details.view.SetBorder(false)
 	details.view.SetBorderPadding(0, 0, 3, 1)
 	details.view.SetDrawFunc(func(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
-		borderStyle := tcell.StyleDefault.Foreground(tcell.ColorWhite)
+		borderStyle := tcell.StyleDefault.Foreground(theme.BorderColor)
 		titleStyle := tcell.StyleDefault.Foreground(theme.TitleColor)
 		for row := y; row < y+height; row++ {
 			screen.SetContent(x, row, tview.Borders.Vertical, nil, borderStyle)
@@ -62,7 +64,7 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 	if pkg.Disabled {
 		healthInline = " [red::b]⚠ DISABLED[-]"
 	} else if pkg.Deprecated {
-		healthInline = " [yellow::b]⚠ DEPRECATED[-]"
+		healthInline = " [olive::b]⚠ DEPRECATED[-]"
 	}
 
 	// Type tag with escaped brackets
@@ -87,18 +89,18 @@ func (d *Details) SetContent(pkg *models.Package, vulns []models.Vulnerability) 
 
 	// Basic information with status
 	nameLabel := "Name"
-	if pkg.Type == models.PackageTypeMas {
+	if pkg.Type == models.PackageTypeMas || pkg.Type == models.PackageTypeFlatpak {
 		nameLabel = "App ID"
 	}
 	basicInfo := fmt.Sprintf(
-		"[yellow::b]%s[-]\n%s\n"+
+		"[olive::b]%s[-]\n%s\n"+
 			"[blue]• Type:[-] %s %s\n"+
 			"[blue]• %s:[-] %s\n"+
 			"[blue]• Display Name:[-] %s\n"+
 			"[blue]• Version:[-] %s\n"+
 			"[blue]• Status:[-] %s%s\n"+
 			"[blue]• Homepage:[-] %s\n\n"+
-			"[yellow::b]Description[-]\n%s\n%s",
+			"[olive::b]Description[-]\n%s\n%s",
 		pkg.Label(), separator,
 		typeTag, typeLabel,
 		nameLabel, pkg.Name,
@@ -161,7 +163,7 @@ func (d *Details) getHealthInfo(pkg *models.Package) string {
 			date = interfaceToString(pkg.Cask.DisableDate)
 		}
 	} else {
-		title = "[yellow::b]⚠ Package Deprecated[-]"
+		title = "[olive::b]⚠ Package Deprecated[-]"
 		if pkg.Formula != nil {
 			reason = interfaceToString(pkg.Formula.DeprecationReason)
 			date = interfaceToString(pkg.Formula.DeprecationDate)
@@ -205,7 +207,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 	separator := "[dim]────────────────────────[-]"
 
 	if !pkg.LocallyInstalled {
-		return fmt.Sprintf("[yellow::b]Installation[-]\n%s\nNot installed", separator)
+		return fmt.Sprintf("[olive::b]Installation[-]\n%s\nNot installed", separator)
 	}
 
 	// For formulae, show detailed installation info
@@ -223,7 +225,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		}
 
 		return fmt.Sprintf(
-			"[yellow::b]Installation Details[-]\n%s\n"+
+			"[olive::b]Installation Details[-]\n%s\n"+
 				"[blue]• Path:[-] %s\n"+
 				"[blue]• Installed on request:[-] %s\n"+
 				"[blue]• Installed as dependency:[-] %s\n"+
@@ -244,7 +246,7 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		}
 
 		return fmt.Sprintf(
-			"[yellow::b]Installation Details[-]\n%s\n"+
+			"[olive::b]Installation Details[-]\n%s\n"+
 				"[blue]• Type:[-] Desktop Application\n"+
 				"[blue]• Installed version:[-] %s",
 			separator,
@@ -252,12 +254,12 @@ func (d *Details) getPackageInstallationDetails(pkg *models.Package) string {
 		)
 	}
 
-	return fmt.Sprintf("[yellow::b]Installation[-]\n%s\nInstalled", separator)
+	return fmt.Sprintf("[olive::b]Installation[-]\n%s\nInstalled", separator)
 }
 
 func (d *Details) getDependenciesInfo(info *models.Formula) string {
 	separator := "[dim]────────────────────────[-]"
-	title := fmt.Sprintf("[yellow::b]Dependencies[-]\n%s\n", separator)
+	title := fmt.Sprintf("[olive::b]Dependencies[-]\n%s\n", separator)
 
 	if len(info.Dependencies) == 0 {
 		return title + "No dependencies"
@@ -284,7 +286,7 @@ func (d *Details) getAnalyticsInfo(pkg *models.Package) string {
 	p := message.NewPrinter(language.English)
 
 	return fmt.Sprintf(
-		"[yellow::b]Analytics[-]\n%s\n"+
+		"[olive::b]Analytics[-]\n%s\n"+
 			"[blue]• 90d Global Rank:[-] %s\n"+
 			"[blue]• 90d Downloads:[-] %s",
 		separator,
@@ -301,7 +303,7 @@ func (d *Details) getVulnInfo(vulns []models.Vulnerability) string {
 	separator := "[dim]────────────────────────[-]"
 
 	if len(vulns) == 0 {
-		return fmt.Sprintf("[yellow::b]Security[-]\n%s\n[green]✓ No known vulnerabilities[-]", separator)
+		return fmt.Sprintf("[olive::b]Security[-]\n%s\n[green]✓ No known vulnerabilities[-]", separator)
 	}
 
 	var sb strings.Builder
@@ -313,11 +315,18 @@ func (d *Details) getVulnInfo(vulns []models.Vulnerability) string {
 	}
 	fmt.Fprintf(&sb, ")[-]\n%s\n", separator)
 
-	for _, v := range vulns {
+	// Most severe first; the slice is cached by the vulns service, so sort a copy
+	sorted := slices.Clone(vulns)
+	slices.SortStableFunc(sorted, func(a, b models.Vulnerability) int {
+		return cmp.Compare(vulnSeverityRank(a.Severity), vulnSeverityRank(b.Severity))
+	})
+
+	for _, v := range sorted {
 		sevColor := vulnSeverityColor(v.Severity)
-		fmt.Fprintf(&sb, "  [%s][%s][-] %s\n", sevColor, v.Severity, v.ID)
+		// Escape everything coming from brew vulns, or tview reads "[...]" as a tag and drops it.
+		fmt.Fprintf(&sb, "  [%s]%s[-] %s\n", sevColor, tview.Escape("["+v.Severity+"]"), tview.Escape(v.ID))
 		if v.Summary != "" {
-			fmt.Fprintf(&sb, "    [dim]%s[-]\n", v.Summary)
+			fmt.Fprintf(&sb, "    [dim]%s[-]\n", tview.Escape(v.Summary))
 		}
 	}
 
@@ -330,12 +339,28 @@ func vulnSeverityColor(severity string) string {
 		return "red::b"
 	case "HIGH":
 		return "red"
-	case "MEDIUM":
+	case "MEDIUM", "MODERATE":
 		return "orange"
 	case "LOW":
-		return "yellow"
+		return "olive"
 	default:
-		return "white"
+		return "-"
+	}
+}
+
+// vulnSeverityRank orders findings from most to least severe; unknown severities go last.
+func vulnSeverityRank(severity string) int {
+	switch strings.ToUpper(severity) {
+	case "CRITICAL":
+		return 0
+	case "HIGH":
+		return 1
+	case "MEDIUM", "MODERATE":
+		return 2
+	case "LOW":
+		return 3
+	default:
+		return 4
 	}
 }
 

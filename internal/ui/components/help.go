@@ -88,7 +88,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatSection("NAVIGATION"))
 	sb.WriteString(h.formatKey("↑/↓, j/k", "Navigate list"))
 	sb.WriteString(h.formatKey("/", "Focus search"))
-	sb.WriteString(h.formatKey("Esc", "Back to table"))
+	sb.WriteString(h.formatKey("Esc", "Back / clear selection"))
 	sb.WriteString(h.formatKey("q", "Quit"))
 	sb.WriteString("\n")
 
@@ -100,11 +100,15 @@ func (h *HelpScreen) buildHelpContent() string {
 	sb.WriteString(h.formatKey("l", "Toggle leaves"))
 	sb.WriteString(h.formatKey("c", "Toggle casks"))
 	sb.WriteString(h.formatKey("F", "Toggle formulae"))
+	sb.WriteString(h.formatKey("P", "Toggle Flatpaks (Linux)"))
 	sb.WriteString(h.formatKey("s", "Cycle sort mode"))
+	sb.WriteString(h.formatKey("p", "Toggle this OS only"))
 	sb.WriteString("\n")
 
 	// Actions section
 	sb.WriteString(h.formatSection("ACTIONS"))
+	sb.WriteString(h.formatKey("Space", "Select/unselect (bulk i/u/r)"))
+	sb.WriteString(h.formatKey("h", "Open homepage"))
 	sb.WriteString(h.formatKey("i", "Install selected"))
 	sb.WriteString(h.formatKey("u", "Update selected"))
 	sb.WriteString(h.formatKey("r", "Remove selected"))
@@ -136,7 +140,10 @@ func (h *HelpScreen) formatKey(key, description string) string {
 	return fmt.Sprintf("  [%s]%-12s[-] %s\n", h.getColorTag(h.theme.WarningColor), key, description)
 }
 
-// getColorTag converts a tcell.Color to a tview color tag
+// getColorTag converts a tcell.Color to a tview color tag.
+// Palette colors keep their name (for example "olive") so the terminal theme
+// decides the shade; a hex tag would force a fixed RGB value, and ColorDefault
+// has no hex value at all.
 func (h *HelpScreen) getColorTag(color tcell.Color) string {
-	return fmt.Sprintf("#%06x", color.Hex())
+	return color.String()
 }

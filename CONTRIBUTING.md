@@ -4,10 +4,11 @@ Thanks for your interest in contributing! This guide will help you get set up an
 
 ## Prerequisites
 
-- **Go 1.25+**
+- **Go 1.26.x** (the version in `go.mod`)
 - **Homebrew** (for testing package operations)
 - **Podman** (optional, for containerized builds)
 - **golangci-lint** (for local linting)
+- **Node.js and npm** (optional, only to rebuild the website)
 
 ## Getting Started
 
@@ -58,38 +59,47 @@ make release-snapshot         # Test release build
 
 ```
 bold-brew/
-├── cmd/bbrew/               # Application entry point and CLI flags
+├── cmd/bbrew/                 # Application entry point and CLI flags
 ├── internal/
-│   ├── models/              # Data models
-│   │   ├── package.go       # Unified Package type (formulae, casks, MAS)
-│   │   ├── formula.go       # Homebrew formula JSON structure
-│   │   ├── cask.go          # Homebrew cask JSON structure
-│   │   ├── sort.go          # Sort mode enum
-│   │   └── vulnerability.go # CVE vulnerability model
-│   ├── services/            # Business logic
-│   │   ├── app.go           # Application orchestrator and state
-│   │   ├── brew.go          # Homebrew command execution
-│   │   ├── dataprovider.go  # Data fetching, caching, and merging
-│   │   ├── input.go         # Keyboard event handlers
-│   │   ├── search.go        # Search, filter, and sort logic
-│   │   ├── brewfile.go      # Brewfile parsing and loading
-│   │   ├── export.go        # Brewfile export generation
-│   │   ├── vulns.go         # brew vulns integration
-│   │   ├── mas.go           # Mac App Store (mas) support
-│   │   ├── flatpak.go       # Flatpak support
-│   │   ├── cache.go         # XDG-compliant file caching
-│   │   ├── command.go       # Streaming command executor
-│   │   └── selfupdate.go    # Version check
-│   └── ui/                  # Terminal UI layer
-│       ├── layout.go        # Grid layout orchestration
-│       ├── writer.go        # Thread-safe io.Writer for tview
-│       ├── components/      # UI components (table, details, help, etc.)
-│       └── theme/           # Color theme definitions
-├── .github/workflows/       # CI/CD (quality, security, release, test-install)
-├── site/                    # Website source (bold-brew.com)
-├── examples/                # Example Brewfiles
-├── .goreleaser.yaml         # Release configuration
-└── Makefile                 # Build automation
+│   ├── models/                # Data models
+│   │   ├── package.go         # Unified Package type (formulae, casks, MAS, Flatpak)
+│   │   ├── formula.go         # Homebrew formula JSON structure
+│   │   ├── cask.go            # Homebrew cask JSON structure
+│   │   ├── brewfile.go        # Parsed Brewfile entries and taps
+│   │   ├── platform.go        # OS/CPU support checks ("this OS only" toggle)
+│   │   ├── sort.go            # Sort mode enum
+│   │   └── vulnerability.go   # CVE vulnerability model
+│   ├── services/              # Business logic
+│   │   ├── app.go             # Application orchestrator and state
+│   │   ├── brew.go            # Homebrew command execution
+│   │   ├── dataprovider.go    # Data fetching, caching, and merging
+│   │   ├── input.go           # Keyboard event handlers
+│   │   ├── search.go          # Search, filter, and sort logic
+│   │   ├── selection.go       # Multi-select and bulk operations
+│   │   ├── pin.go             # Pin/unpin (brew pin)
+│   │   ├── brewfile.go        # Brewfile parsing and loading
+│   │   ├── export.go          # Brewfile export generation
+│   │   ├── vulns.go           # brew vulns integration
+│   │   ├── mas.go             # Mac App Store (mas) support
+│   │   ├── flatpak.go         # Flatpak commands
+│   │   ├── flatpak_browse.go  # Flathub apps in the normal package list
+│   │   ├── browser.go         # Open package homepages
+│   │   ├── cache.go           # XDG-compliant file caching
+│   │   ├── command.go         # Streaming command executor
+│   │   ├── selfupdate.go      # Version check
+│   │   └── testdata/          # Test fixtures (brew vulns JSON)
+│   └── ui/                    # Terminal UI layer
+│       ├── layout.go          # Grid layout orchestration
+│       ├── writer.go          # Thread-safe io.Writer for tview
+│       ├── components/        # details, header, help, legend, modal, notifier, output, search, table
+│       └── theme/             # Color theme definitions
+├── .github/workflows/         # CI/CD (quality, security, release, test-install)
+├── site/                      # Website source (templates and blog posts)
+├── docs/                      # Generated website, served at bold-brew.com
+├── build.js                   # Website generator (make build-site)
+├── examples/                  # Example Brewfiles
+├── .goreleaser.yaml           # Release configuration
+└── Makefile                   # Build automation
 ```
 
 ## Architecture
@@ -141,6 +151,22 @@ Scope is optional but helpful: `feat(brewfile): support mas entries`
 4. Push and open a PR — CI will run lint, tests, security, and build
 5. The build job gates on lint + tests passing
 
+## Website
+
+The website ([bold-brew.com](https://bold-brew.com)) is generated from `site/` into `docs/`, which GitHub Pages serves as is:
+
+- `site/templates/`: EJS templates (homepage, docs, changelog, layout)
+- `site/content/blog/`: blog posts in Markdown with front matter (`title`, `date`, `description`, `keywords`, `tags`)
+- `docs/assets/`, `docs/robots.txt`, `docs/manifest.json`, `docs/CNAME`: static files maintained by hand (the build keeps them)
+
+```bash
+npm install               # Install the generator's dependencies (once)
+make build-site           # Regenerate docs/ (runs node build.js)
+make serve-site           # Serve docs/ on http://localhost:3000
+```
+
+Commit the regenerated `docs/` together with your changes to `site/`.
+
 ## Release Process
 
 Releases are automated via GoReleaser:
@@ -151,8 +177,14 @@ Releases are automated via GoReleaser:
    - Changelog generated from conventional commits
 4. The `bbrew` formula in `homebrew/core` is bumped automatically by BrewTestBot shortly after the tag is published
 
+Before tagging, update the website:
+- Add the release to `site/templates/changelog.ejs` (move the `Latest` badge)
+- For feature releases, write a blog post in `site/content/blog/`
+- Update README.md and `site/templates/docs.ejs` if keys or flags changed
+- Rebuild the site with `make build-site` and commit `docs/`
+
 ## Tips
 
-- Run `bbrew` with `-f examples/dev-tools.brewfile` to test Brewfile mode
+- Run `./bbrew -f examples/all.brewfile` (or `examples/linux.brewfile` on Linux) to test Brewfile mode
 - The app caches data in `$XDG_CACHE_HOME/bbrew/` — delete to force fresh fetch
 - Use `make test-coverage` to generate `coverage.html` for visual coverage inspection

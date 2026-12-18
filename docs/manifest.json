@@ -33,23 +33,23 @@
     "screenshots": [
         {
             "src": "assets/screenshots/bbrew-brewfile-screenshot.png",
-            "sizes": "400x300",
+            "sizes": "3164x2060",
             "type": "image/png",
-            "platform": "macOS",
-            "label": "Main Dashboard"
+            "form_factor": "wide",
+            "label": "Brewfile Mode"
         },
         {
             "src": "assets/screenshots/bbrew-installed-screenshot.png",
-            "sizes": "400x300",
+            "sizes": "3164x2060",
             "type": "image/png",
-            "platform": "macOS",
+            "form_factor": "wide",
             "label": "Installed Packages"
         },
         {
             "src": "assets/screenshots/bbrew-search-screenshot.png",
-            "sizes": "400x300",
+            "sizes": "3164x2060",
             "type": "image/png",
-            "platform": "macOS",
+            "form_factor": "wide",
             "label": "Package Search"
         }
     ]

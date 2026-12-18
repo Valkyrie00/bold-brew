@@ -7,6 +7,71 @@
         <h1>Documentation</h1>
         <p class="lead">Everything you need to get the most out of Bold Brew</p>
 
+        <div class="docs-card" id="keyboard-shortcuts">
+            <h2>Keyboard Shortcuts</h2>
+            <p>Press <kbd>?</kbd> in Bold Brew to see these shortcuts at any time.</p>
+
+            <h3>Navigation</h3>
+            <table class="keyboard-table">
+                <thead>
+                    <tr><th>Key</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><kbd>/</kbd></td><td>Search packages (matches name, display name, and description)</td></tr>
+                    <tr><td><kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>j</kbd>/<kbd>k</kbd></td><td>Navigate list</td></tr>
+                    <tr><td><kbd>Esc</kbd></td><td>Back to table; on the table, clears the selection</td></tr>
+                    <tr><td><kbd>?</kbd></td><td>Help screen (scroll with <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>j</kbd>/<kbd>k</kbd>, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>; any other key closes it)</td></tr>
+                    <tr><td><kbd>q</kbd></td><td>Quit</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Filters and Sorting</h3>
+            <table class="keyboard-table">
+                <thead>
+                    <tr><th>Key</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><kbd>f</kbd></td><td>Toggle installed</td></tr>
+                    <tr><td><kbd>o</kbd></td><td>Toggle outdated</td></tr>
+                    <tr><td><kbd>l</kbd></td><td>Toggle leaves (installed on request)</td></tr>
+                    <tr><td><kbd>p</kbd></td><td>Toggle this OS only: hide packages Homebrew marks as unsupported on this OS or CPU architecture (off by default; installed packages stay visible)</td></tr>
+                    <tr><td><kbd>c</kbd></td><td>Toggle casks</td></tr>
+                    <tr><td><kbd>F</kbd></td><td>Toggle formulae</td></tr>
+                    <tr><td><kbd>P</kbd></td><td>Toggle Flatpaks (Linux)</td></tr>
+                    <tr><td><kbd>s</kbd></td><td>Cycle sort (None → Downloads → Name → Type)</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Package Operations</h3>
+            <table class="keyboard-table">
+                <thead>
+                    <tr><th>Key</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><kbd>Space</kbd></td><td>Select/unselect the package for bulk <kbd>i</kbd>/<kbd>u</kbd>/<kbd>r</kbd>/<kbd>t</kbd> (the cursor moves down; <kbd>Esc</kbd> clears)</td></tr>
+                    <tr><td><kbd>i</kbd></td><td>Install the highlighted or selected packages</td></tr>
+                    <tr><td><kbd>u</kbd></td><td>Update the highlighted or selected packages</td></tr>
+                    <tr><td><kbd>r</kbd></td><td>Remove the highlighted or selected packages</td></tr>
+                    <tr><td><kbd>t</kbd></td><td>Pin/unpin: a pinned package stays at its version; update and remove skip it (casks need Homebrew 5.1.12+)</td></tr>
+                    <tr><td><kbd>v</kbd></td><td>Vulnerability scan of the highlighted formula (<code>brew vulns</code>)</td></tr>
+                    <tr><td><kbd>h</kbd></td><td>Open the package homepage</td></tr>
+                    <tr><td><kbd>e</kbd></td><td>Export installed Homebrew formulae and casks to <code>~/Brewfile</code> (asks before overwriting)</td></tr>
+                    <tr><td><kbd>Ctrl+U</kbd></td><td>Update all (Homebrew, then Flatpak if installed)</td></tr>
+                </tbody>
+            </table>
+
+            <h3>Brewfile Mode</h3>
+            <table class="keyboard-table">
+                <thead>
+                    <tr><th>Key</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><kbd>Ctrl+A</kbd></td><td>Install all packages from the Brewfile</td></tr>
+                    <tr><td><kbd>Ctrl+R</kbd></td><td>Remove all packages from the Brewfile</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <div class="docs-card">
             <h2>Brewfile Syntax</h2>
             <p>Bold Brew supports the standard Brewfile format with extensions for Mac App Store and Flatpak:</p>
@@ -17,13 +82,16 @@
                     <tr><th>Keyword</th><th>Description</th><th>Example</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td><code>tap</code></td><td>Add a Homebrew tap</td><td><code>tap "homebrew/core"</code></td></tr>
+                    <tr><td><code>tap</code></td><td>Add a third-party Homebrew tap</td><td><code>tap "ublue-os/tap"</code></td></tr>
                     <tr><td><code>brew</code></td><td>Install a formula</td><td><code>brew "git"</code></td></tr>
                     <tr><td><code>cask</code></td><td>Install a cask (GUI app)</td><td><code>cask "firefox"</code></td></tr>
+                    <tr><td><code>brew</code> / <code>cask</code></td><td>A tap package, by its full name</td><td><code>cask "ublue-os/tap/framework-tool"</code></td></tr>
                     <tr><td><code>mas</code></td><td>Install from Mac App Store</td><td><code>mas "Xcode", id: 497799835</code></td></tr>
                     <tr><td><code>flatpak</code></td><td>Install a Flatpak (Linux)</td><td><code>flatpak "org.gimp.GIMP"</code></td></tr>
                 </tbody>
             </table>
+
+            <p>Mac App Store apps appear in Brewfile mode through their <code>mas</code> entries (install <code>mas</code> with <code>brew install mas</code>). Bold Brew adds missing taps with <code>brew tap --force</code>, so list only third-party taps: <code>homebrew/core</code> and <code>homebrew/cask</code> are built in and don't need a <code>tap</code> line.</p>
 
             <h3>Usage</h3>
             <p>Launch Bold Brew with a Brewfile:</p>
@@ -31,6 +99,10 @@
                 <li>Local file: <code>bbrew -f ~/Brewfile</code></li>
                 <li>Remote URL: <code>bbrew -f https://example.com/my.Brewfile</code></li>
             </ul>
+            <p>Bold Brew shows the list right away and fills in tap package details as they load. <kbd>Ctrl+A</kbd> installs and <kbd>Ctrl+R</kbd> removes every package in the Brewfile.</p>
+
+            <h3>Remote Brewfiles</h3>
+            <p>Only load Brewfiles you trust: a Brewfile decides which packages and taps you install, and taps can contain any code. When a remote Brewfile lists taps, Bold Brew asks for confirmation before adding them.</p>
         </div>
 
         <div class="docs-card">
@@ -43,15 +115,15 @@
                 </thead>
                 <tbody>
                     <tr><td>6.x</td><td>Full support</td><td>Tap trust, ask mode, JSON v2 API</td></tr>
-                    <tr><td>4.x – 5.x</td><td>Full support</td><td>Standard operation</td></tr>
-                    <tr><td>3.x</td><td>Partial</td><td>Basic operations work, some features unavailable</td></tr>
+                    <tr><td>4.x – 5.x</td><td>Full support</td><td>JSON v1 API, standard operations (pinning casks needs 5.1.12+)</td></tr>
                 </tbody>
             </table>
 
             <h3>Platform Requirements</h3>
             <ul>
-                <li><strong>macOS:</strong> 10.15 Catalina or newer, Homebrew installed</li>
-                <li><strong>Linux:</strong> x86_64 or arm64, Homebrew/Linuxbrew installed</li>
+                <li><strong>macOS:</strong> macOS 12 Monterey or newer (Apple Silicon or Intel), Homebrew installed</li>
+                <li><strong>Linux:</strong> x86_64 or arm64, Homebrew installed; Flatpak is optional (with it, Flathub apps appear in the package list)</li>
+                <li><strong>Optional:</strong> <code>mas</code> for Mac App Store entries, <code>brew vulns</code> for vulnerability scanning (Bold Brew offers to install it)</li>
                 <li><strong>Terminal:</strong> True color support recommended (iTerm2, Alacritty, Kitty, WezTerm, etc.)</li>
             </ul>
         </div>
@@ -64,8 +136,8 @@
                 </thead>
                 <tbody>
                     <tr><td><code>-f &lt;path|url&gt;</code></td><td>Load a Brewfile (local path or HTTPS URL)</td></tr>
-                    <tr><td><code>-v</code></td><td>Show version</td></tr>
-                    <tr><td><code>-h</code></td><td>Show help</td></tr>
+                    <tr><td><code>-v</code>, <code>--version</code></td><td>Show version</td></tr>
+                    <tr><td><code>-h</code>, <code>--help</code></td><td>Show help</td></tr>
                 </tbody>
             </table>
         </div>

@@ -20,8 +20,8 @@
     <meta property="og:title" content="Bold Brew 2.0: Complete Homebrew Management with Cask Support">
     <meta property="og:description" content="Bold Brew 2.0 brings major new features including full Cask support, Leaves filter, XDG compliance, and enhanced security. Manage both CLI tools and GUI applications seamlessly.">
     <meta property="og:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
-    <meta property="og:image:width" content="200">
-    <meta property="og:image:height" content="200">
+    <meta property="og:image:width" content="2048">
+    <meta property="og:image:height" content="2048">
     <meta property="og:image:alt" content="Bold Brew Logo">
     <meta property="og:url" content="https://bold-brew.com/blog/bold-brew-2-0-cask-support.html">
     <meta property="og:type" content="article">
@@ -184,7 +184,7 @@
 </ul>
 <p>These tags appear throughout the interface, making it instantly clear whether you&#39;re working with a CLI tool or a desktop application.</p>
 <h3>Smart Leaves Filter</h3>
-<p>Tired of seeing all those dependency packages cluttering your installed list? The new <strong>Leaves Filter</strong> (press <code>L</code>) shows only packages you explicitly installed, hiding all the dependencies that came along for the ride.</p>
+<p>Tired of seeing all those dependency packages cluttering your installed list? The new <strong>Leaves Filter</strong> (press <code>l</code>) shows only packages you explicitly installed, hiding all the dependencies that came along for the ride.</p>
 <p><strong>Perfect for:</strong></p>
 <ul>
 <li>Cleaning up your system by identifying what you actually need</li>
@@ -247,31 +247,32 @@ brew upgrade bbrew
 <h2>📖 Using the New Features</h2>
 <h3>Managing Casks</h3>
 <ol>
-<li><strong>Filter Casks Only</strong>: Press <code>C</code> to show only Cask packages</li>
+<li><strong>Filter Casks Only</strong>: Press <code>c</code> to show only Cask packages</li>
 <li><strong>Search Casks</strong>: Type <code>/</code> and search for your favorite GUI app (e.g., &quot;chrome&quot;, &quot;vscode&quot;, &quot;docker&quot;)</li>
-<li><strong>Install a Cask</strong>: Select it and press <code>I</code></li>
-<li><strong>Update Casks</strong>: Press <code>U</code> on any outdated Cask, or <code>Ctrl+U</code> to update all</li>
+<li><strong>Install a Cask</strong>: Select it and press <code>i</code></li>
+<li><strong>Update Casks</strong>: Press <code>u</code> on any outdated Cask, or <code>Ctrl+U</code> to update all</li>
 </ol>
 <h3>Using the Leaves Filter</h3>
 <ol>
-<li>Press <code>L</code> to activate the Leaves filter</li>
+<li>Press <code>l</code> to activate the Leaves filter</li>
 <li>Browse only the packages you explicitly installed</li>
 <li>Identify packages you no longer need</li>
-<li>Press <code>R</code> to remove unwanted packages</li>
+<li>Press <code>r</code> to remove unwanted packages</li>
 </ol>
 <h3>Keyboard Shortcuts Reference</h3>
 <h4>Filters</h4>
 <ul>
-<li><code>F</code> - Filter installed packages</li>
-<li><code>O</code> - Filter outdated packages</li>
-<li><code>L</code> - Filter leaves (explicitly installed, no dependencies)</li>
-<li><code>C</code> - Filter casks only</li>
+<li><code>f</code> - Filter installed packages</li>
+<li><code>o</code> - Filter outdated packages</li>
+<li><code>l</code> - Filter leaves (explicitly installed, no dependencies)</li>
+<li><code>c</code> - Filter casks only</li>
+<li><code>F</code> - Filter formulae only</li>
 </ul>
 <h4>Package Operations</h4>
 <ul>
-<li><code>I</code> - Install selected package</li>
-<li><code>U</code> - Update selected package</li>
-<li><code>R</code> - Remove selected package</li>
+<li><code>i</code> - Install selected package</li>
+<li><code>u</code> - Update selected package</li>
+<li><code>r</code> - Remove selected package</li>
 <li><code>Ctrl+U</code> - Update all outdated packages</li>
 </ul>
 <h2>🌐 Cross-Platform Support</h2>
@@ -309,7 +310,7 @@ brew upgrade bbrew
 <li><strong>Plugin system</strong> - Extend Bold Brew with custom functionality</li>
 </ul>
 <blockquote>
-<p><strong>Update:</strong> Tap management and Brewfile Mode with remote URL support are now available! <a href="/blog/brewfile-mode-remote-support.html">Read more</a></p>
+<p><strong>Update:</strong> Tap management and Brewfile Mode with remote URL support are now available! <a href="/blog/brewfile-mode-remote-support.html">Read more</a> Package pinning arrived in v2.4. <a href="/blog/bold-brew-2-4-multi-select-pinning-flathub.html">Read more</a></p>
 </blockquote>
 <h2>🙏 Acknowledgments</h2>
 <p>A huge thank you to:</p>
@@ -360,7 +361,7 @@ brew upgrade bbrew
 </footer>
 
     <!-- Back to top button -->
-    <button class="back-to-top" aria-label="Torna in alto">
+    <button class="back-to-top" aria-label="Back to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
         </svg>
@@ -383,7 +384,7 @@ brew upgrade bbrew
             });
         }
 
-        // Chiudi il menu mobile quando si clicca su un link
+        // Close the mobile menu when a link is clicked
         document.addEventListener('DOMContentLoaded', function() {
             const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
             const menuToggle = document.getElementById('navbarNav');
@@ -391,13 +392,13 @@ brew upgrade bbrew
 
             navLinks.forEach(link => {
                 link.addEventListener('click', () => {
-                    if (window.innerWidth < 992) { // Solo su mobile
+                    if (window.innerWidth < 992) { // Mobile only
                         bsCollapse.hide();
                     }
                 });
             });
 
-            // Gestione del pulsante back-to-top
+            // Back-to-top button
             const backToTop = document.querySelector('.back-to-top');
             
             window.addEventListener('scroll', () => {

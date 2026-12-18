@@ -20,8 +20,8 @@
     <meta property="og:title" content="Bold Brew v2.3: Homebrew 6, Vulnerability Scanning, and Multi-Source Support">
     <meta property="og:description" content="Bold Brew v2.3 brings full Homebrew 6.0 compatibility, vulnerability scanning with brew vulns, Mac App Store and Flatpak support, sort modes, Brewfile export, and a formulae-only filter.">
     <meta property="og:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
-    <meta property="og:image:width" content="200">
-    <meta property="og:image:height" content="200">
+    <meta property="og:image:width" content="2048">
+    <meta property="og:image:height" content="2048">
     <meta property="og:image:alt" content="Bold Brew Logo">
     <meta property="og:url" content="https://bold-brew.com/blog/bold-brew-2-3-homebrew-6-vulns.html">
     <meta property="og:type" content="article">
@@ -183,7 +183,7 @@
 <h2>Vulnerability Scanning</h2>
 <p>Security matters. Bold Brew now integrates with <code>brew vulns</code> to detect known CVEs in your installed packages:</p>
 <ul>
-<li>Press <strong><code>v</code></strong> anywhere to trigger a vulnerability scan</li>
+<li>Press <strong><code>v</code></strong> on a formula to scan it for known vulnerabilities</li>
 <li>Results are displayed inline with severity indicators</li>
 <li>If <code>brew vulns</code> isn&#39;t installed, Bold Brew offers to install it automatically</li>
 </ul>
@@ -215,11 +215,11 @@ flatpak &quot;org.mozilla.firefox&quot;
 </ul>
 <p>Sorting by downloads is great for discovering widely-used packages you might not know about.</p>
 <h2>Brewfile Export</h2>
-<p>Export your current selection to a Brewfile:</p>
+<p>Export your installed packages to a Brewfile:</p>
 <ul>
 <li>Press <strong><code>e</code></strong> to export</li>
 <li>Saves to <code>~/Brewfile</code> in the standard format</li>
-<li>Respects current filters — export only what you&#39;re viewing</li>
+<li>Includes every installed formula and cask, whatever filter is active</li>
 </ul>
 <p>This makes it easy to snapshot your setup for sharing or backup.</p>
 <h2>CI Pipeline</h2>
@@ -265,7 +265,7 @@ flatpak &quot;org.mozilla.firefox&quot;
 </footer>
 
     <!-- Back to top button -->
-    <button class="back-to-top" aria-label="Torna in alto">
+    <button class="back-to-top" aria-label="Back to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
         </svg>
@@ -288,7 +288,7 @@ flatpak &quot;org.mozilla.firefox&quot;
             });
         }
 
-        // Chiudi il menu mobile quando si clicca su un link
+        // Close the mobile menu when a link is clicked
         document.addEventListener('DOMContentLoaded', function() {
             const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
             const menuToggle = document.getElementById('navbarNav');
@@ -296,13 +296,13 @@ flatpak &quot;org.mozilla.firefox&quot;
 
             navLinks.forEach(link => {
                 link.addEventListener('click', () => {
-                    if (window.innerWidth < 992) { // Solo su mobile
+                    if (window.innerWidth < 992) { // Mobile only
                         bsCollapse.hide();
                     }
                 });
             });
 
-            // Gestione del pulsante back-to-top
+            // Back-to-top button
             const backToTop = document.querySelector('.back-to-top');
             
             window.addEventListener('scroll', () => {

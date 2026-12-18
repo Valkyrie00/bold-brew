@@ -120,8 +120,8 @@ If you're a Bluefin user, you already have Bold Brew installed! Here's how to ge
 
 1. **Launch Bold Brew**: Just type `bbrew` in your terminal
 2. **Explore packages**: Press `/` to search for any package
-3. **Filter views**: Use `F` for installed, `O` for outdated, `L` for leaves, `C` for casks
-4. **Manage packages**: Press `I` to install, `U` to update, `R` to remove
+3. **Filter views**: Use `f` for installed, `o` for outdated, `l` for leaves, `c` for casks
+4. **Manage packages**: Press `i` to install, `u` to update, `r` to remove
 5. **Stay updated**: Bold Brew updates are automatically delivered with Bluefin
 
 ### Bold Brew Users on Other Systems

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List</title>
+    <meta name="description" content="Bold Brew v2.4 adds multi-select with bulk install, update, and remove, package pinning, Flathub apps in the normal list on Linux, a this-OS-only filter, a fixed vulnerability scan, Brewfile improvements, and better readability on light terminals.">
+    <meta name="keywords" content="Bold Brew 2.4, bbrew, multi-select, bulk install, brew pin, Flathub, Flatpak, this OS only, brew vulns, Brewfile, Homebrew TUI, package manager">
+    <meta name="author" content="Valkyrie00">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="theme-color" content="#1a1a1a">
+
+    <!-- DNS Prefetch & Preconnect for Performance -->
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://www.googletagmanager.com">
+    <link rel="preconnect" href="https://www.googletagmanager.com" crossorigin>
+
+    <!-- OpenGraph Tags -->
+    <meta property="og:title" content="Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List">
+    <meta property="og:description" content="Bold Brew v2.4 adds multi-select with bulk install, update, and remove, package pinning, Flathub apps in the normal list on Linux, a this-OS-only filter, a fixed vulnerability scan, Brewfile improvements, and better readability on light terminals.">
+    <meta property="og:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
+    <meta property="og:image:width" content="2048">
+    <meta property="og:image:height" content="2048">
+    <meta property="og:image:alt" content="Bold Brew Logo">
+    <meta property="og:url" content="https://bold-brew.com/blog/bold-brew-2-4-multi-select-pinning-flathub.html">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Bold Brew">
+
+    <!-- Twitter Card Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List">
+    <meta name="twitter:description" content="Bold Brew v2.4 adds multi-select with bulk install, update, and remove, package pinning, Flathub apps in the normal list on Linux, a this-OS-only filter, a fixed vulnerability scan, Brewfile improvements, and better readability on light terminals.">
+    <meta name="twitter:image" content="https://bold-brew.com/assets/logo/bbrew-logo-rounded.png">
+    <meta name="twitter:image:alt" content="Bold Brew Logo">
+    <meta name="twitter:creator" content="@Valkyrie00">
+    <meta name="twitter:site" content="@Valkyrie00">
+
+    <!-- Additional SEO Meta Tags -->
+    <meta name="application-name" content="Bold Brew">
+    <meta name="apple-mobile-web-app-title" content="Bold Brew">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="msapplication-TileColor" content="#1a1a1a">
+    <meta name="msapplication-config" content="none">
+
+    <link rel="canonical" href="https://bold-brew.com/blog/bold-brew-2-4-multi-select-pinning-flathub.html">
+    <link rel="alternate" hreflang="en" href="https://bold-brew.com/blog/bold-brew-2-4-multi-select-pinning-flathub.html">
+    <link rel="alternate" hreflang="x-default" href="https://bold-brew.com/blog/bold-brew-2-4-multi-select-pinning-flathub.html">
+    
+    <!-- Stylesheets -->
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" as="stylesheet">
+    <link rel="preload" href="/assets/css/styles.css" as="stylesheet">
+    <link rel="preload" href="/assets/bbrew-logo-nobg.png" as="image">
+    
+    <!-- Stylesheets -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/assets/css/styles.css" rel="stylesheet">
+    
+    <!-- Favicons -->
+    <link rel="icon" href="/assets/ico/bbrew-16.ico" sizes="16x16" type="image/x-icon">
+    <link rel="icon" href="/assets/ico/bbrew-24.ico" sizes="24x24" type="image/x-icon">
+    <link rel="icon" href="/assets/ico/bbrew-32.ico" sizes="32x32" type="image/x-icon">
+    <link rel="icon" href="/assets/ico/bbrew-48.ico" sizes="48x48" type="image/x-icon">
+    <link rel="manifest" href="/manifest.json">
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" defer></script>
+    
+    <!-- Schema.org Markup -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Bold Brew (bbrew)",
+      "operatingSystem": ["macOS", "Linux"],
+      "applicationCategory": "DeveloperApplication",
+      "description": "Bold Brew: A modern TUI for managing Homebrew, Mac App Store, and Flatpak packages on macOS and Linux. Features vulnerability scanning, multi-source support, and full Homebrew 6 compatibility.",
+      "url": "https://bold-brew.com",
+      "author": {
+        "@type": "Person",
+        "name": "Valkyrie00"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
+
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MM4FCW9XZM"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-MM4FCW9XZM');
+    </script>
+</head>
+<body>
+    <header>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <img src="/assets/bbrew-logo-nobg.png" alt="Bold Brew Logo" width="32" height="32">
+                <span>Bold Brew</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/#features">Features</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/#install">Install</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/docs/">Docs</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/blog/">Blog</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/changelog/">Changelog</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="https://github.com/Valkyrie00/bold-brew" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+</header>
+
+    <main class="container page-content">
+    
+        <nav aria-label="breadcrumb" class="bb-breadcrumb">
+    
+        
+        
+            <a href="/" class="bb-breadcrumb-item">Home</a>
+        
+    
+        <span class="bb-breadcrumb-sep">›</span>
+        
+            <a href="/blog/" class="bb-breadcrumb-item">Blog</a>
+        
+    
+        <span class="bb-breadcrumb-sep">›</span>
+        
+            <span class="bb-breadcrumb-item active">Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List</span>
+        
+    
+</nav>
+
+    
+
+    <article>
+        <header class="mb-5">
+            <h1>Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List</h1>
+            <div class="meta">
+                <span class="date">2026-12-19</span>
+                <span class="author">By Valkyrie00</span>
+            </div>
+        </header>
+
+        <div class="content">
+            <h1>Bold Brew v2.4: Multi-Select, Pinning, and Flathub in the Package List</h1>
+<p><strong>Bold Brew v2.4</strong> is out. This release is about doing more with fewer keystrokes: select several packages and act on all of them at once, pin the ones you want to keep at their current version, and, on Linux, browse Flathub apps right next to your Homebrew packages. It also fixes the vulnerability scan, makes Brewfile mode faster and more reliable with third-party taps, and keeps the UI readable on light terminal themes.</p>
+<h2>Multi-Select and Bulk Actions</h2>
+<p>Until now, every install, update, or removal worked on one package at a time. In v2.4:</p>
+<ul>
+<li>Press <strong><code>Space</code></strong> to select or unselect the highlighted package; the cursor moves to the next row, so you can select a run of packages by tapping <code>Space</code></li>
+<li>A <strong><code>Selected: N</code></strong> counter shows how many packages are selected</li>
+<li>Press <strong><code>i</code></strong>, <strong><code>u</code></strong>, or <strong><code>r</code></strong> to install, update, or remove all of them, after a confirmation that lists their names</li>
+<li>The selection survives searching, filtering, and sorting, so you can pick packages from different searches</li>
+<li>Press <strong><code>Esc</code></strong> on the table to clear the selection</li>
+</ul>
+<p>Confirmation dialogs now open with <strong>Confirm</strong> focused, so <code>Enter</code> goes ahead and <code>Esc</code> cancels.</p>
+<h2>Pin and Unpin</h2>
+<p>Press <strong><code>t</code></strong> to pin or unpin the highlighted package (or the selected ones) with <code>brew pin</code>. A pinned package stays at its current version:</p>
+<ul>
+<li>It is shown as <strong><code>(pinned)</code></strong> next to its version</li>
+<li>Update (<code>u</code>) and remove (<code>r</code>) skip it and remind you to press <code>t</code> to unpin</li>
+<li>Pinning casks needs Homebrew 5.1.12 or later</li>
+</ul>
+<h2>Homepage and Type Sorting</h2>
+<ul>
+<li>Press <strong><code>h</code></strong> to open the highlighted package&#39;s homepage in your browser</li>
+<li>Sorting (<code>s</code>) now cycles <strong>None → Downloads → Name → Type</strong></li>
+<li>When the list is re-sorted or refreshed, the cursor stays on the same package instead of jumping to another row</li>
+</ul>
+<h2>Flathub Apps in the Normal List (Linux)</h2>
+<p>On Linux with Flatpak installed, you no longer need a Brewfile to manage Flatpaks. Bold Brew lists the <strong>Flathub apps</strong> in the normal package list, tagged <code>[P]</code> and shown with their app names, which search matches too.</p>
+<ul>
+<li>Press <strong><code>P</code></strong> to show only Flatpaks</li>
+<li>System-wide Flatpaks can now be removed and updated, not only user installs</li>
+<li><code>flatpak</code> now runs detached from the terminal, so a polkit password prompt can no longer take over the TUI</li>
+</ul>
+<h2>Show Only Packages for This OS</h2>
+<p>The Homebrew catalog includes many casks that only run on macOS, and some formulae that need a specific OS or CPU. Press <strong><code>p</code></strong> to hide the packages Homebrew marks as unsupported on your OS or CPU architecture, based on the casks&#39; supported platforms and the formulae&#39;s requirements.</p>
+<p>The toggle is off by default, and installed packages always stay visible, whatever Homebrew says about them.</p>
+<h2>Vulnerability Scan Fix</h2>
+<p>Recent Homebrew versions changed the <code>brew vulns --json</code> output, and Bold Brew read the new format as &quot;no vulnerabilities&quot; for every formula. v2.4 reads the current format (and still accepts the old one), reports when <code>brew vulns</code> skipped a formula instead of calling it clean, and sorts the results by severity. As before, press <strong><code>v</code></strong> on a formula to scan it.</p>
+<h2>Brewfile Improvements</h2>
+<ul>
+<li><strong>Faster start:</strong> the list appears right away, with placeholders for tap packages while their info loads</li>
+<li><strong>Full names:</strong> tap packages listed by full name, such as <code>cask &quot;ublue-os/tap/framework-tool&quot;</code>, now resolve correctly, and install, update, and remove use the tap-qualified name, so a tap package that shares its name with a core one is never installed from core</li>
+<li><strong>Remote taps:</strong> when a remote Brewfile (<code>bbrew -f https://...</code>) lists taps, Bold Brew asks before adding them. Only load Brewfiles you trust</li>
+<li><strong>Export:</strong> <code>e</code> now writes the taps of your tap formulae and casks and uses tap-qualified names, like <code>brew bundle dump</code>, and asks before overwriting an existing <code>~/Brewfile</code></li>
+</ul>
+<h2>Readable on Light Terminals</h2>
+<p>Warnings, headings, and shortcut keys used bright yellow, which is hard to read on a light background. Bold Brew now uses the terminal&#39;s standard ANSI yellow, so your terminal theme picks a readable shade. The help screen (<code>?</code>) is also sized to its content, and on short terminals you can scroll it with <code>↑/↓</code>, <code>j/k</code>, <code>PgUp/PgDn</code>, and <code>Home/End</code>.</p>
+<h2>Upgrade</h2>
+<p>Update Bold Brew to v2.4 with:</p>
+<pre><code>brew upgrade bbrew
+</code></pre>
+<p>Or install fresh:</p>
+<pre><code>brew install bbrew
+</code></pre>
+<h3>Moving Off the Old Tap</h3>
+<p>Bold Brew is in <code>homebrew/core</code>, and the <code>valkyrie00/bbrew</code> tap is deprecated and no longer receives updates. If you installed with <code>brew install valkyrie00/bbrew/bbrew</code>, run <code>brew update</code> and Homebrew will migrate you to the core formula, or switch manually:</p>
+<pre><code>brew uninstall valkyrie00/bbrew/bbrew &amp;&amp; brew untap valkyrie00/bbrew &amp;&amp; brew install bbrew
+</code></pre>
+<p>See the <a href="/docs/">docs</a> for the full list of keyboard shortcuts, and the <a href="/changelog/">changelog</a> for every change in this release.</p>
+<hr>
+<p><em>Bold Brew is the official Homebrew TUI for Project Bluefin, Aurora, and Universal Blue. Used by tens of thousands of developers on macOS and Linux.</em></p>
+
+        </div>
+
+        <footer class="mt-5">
+            <div class="tags">
+                
+                    
+                        <a href="/blog/?tag=Homebrew" class="tag">Homebrew</a>
+                    
+                        <a href="/blog/?tag=Flatpak" class="tag">Flatpak</a>
+                    
+                        <a href="/blog/?tag=TUI" class="tag">TUI</a>
+                    
+                        <a href="/blog/?tag=macOS" class="tag">macOS</a>
+                    
+                        <a href="/blog/?tag=Linux" class="tag">Linux</a>
+                    
+                
+            </div>
+        </footer>
+    </article>
+</main>
+
+
+    <footer>
+    <div class="container">
+        <p>&copy; 2026 Bold Brew | <a href="https://github.com/Valkyrie00/bold-brew" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+    </div>
+</footer>
+
+    <!-- Back to top button -->
+    <button class="back-to-top" aria-label="Back to top">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+        </svg>
+    </button>
+
+    <!-- Scripts -->
+    <script>
+        function copyToClipboard(button) {
+            const preEl = button.parentElement.querySelector('pre');
+            const codeText = preEl.textContent;
+            const cleanText = codeText.replace(/^>\s/, '');
+        
+            navigator.clipboard.writeText(cleanText).then(() => {
+                const copyText = button.querySelector('.copy-text');
+                copyText.textContent = 'Copied!';
+        
+                setTimeout(() => {
+                    copyText.textContent = 'Copy';
+                }, 2000);
+            });
+        }
+
+        // Close the mobile menu when a link is clicked
+        document.addEventListener('DOMContentLoaded', function() {
+            const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
+            const menuToggle = document.getElementById('navbarNav');
+            const bsCollapse = new bootstrap.Collapse(menuToggle, {toggle: false});
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    if (window.innerWidth < 992) { // Mobile only
+                        bsCollapse.hide();
+                    }
+                });
+            });
+
+            // Back-to-top button
+            const backToTop = document.querySelector('.back-to-top');
+            
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 300) {
+                    backToTop.classList.add('visible');
+                } else {
+                    backToTop.classList.remove('visible');
+                }
+            });
+
+            backToTop.addEventListener('click', () => {
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+
+</body>
+</html> 

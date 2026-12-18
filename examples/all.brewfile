@@ -1,5 +1,6 @@
 # Complete Brewfile example for bbrew
-# Demonstrates all supported entry types: brew, cask, tap, mas, flatpak
+# Demonstrates brew, cask, and mas entries; tap and flatpak examples are
+# commented out at the end (see also ide.Brewfile and linux.brewfile)
 # Usage: bbrew -f examples/all.brewfile
 
 # Command-line utilities
@@ -28,3 +29,9 @@ mas "1Password", id: 1333542190
 mas "Amphetamine", id: 937984704
 mas "The Unarchiver", id: 425424353
 
+# Third-party tap, and a tap package by its full name (Linux casks)
+# tap "ublue-os/tap"
+# cask "ublue-os/tap/framework-tool"
+
+# Flatpak apps (Linux, requires Flatpak)
+# flatpak "org.mozilla.firefox"

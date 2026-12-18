@@ -15,7 +15,7 @@ Bold Brew offers several advantages over traditional command-line package manage
 
 1. **Visual Interface**
    - Easy-to-read package lists
-   - Clear dependency visualization
+   - Package details, including dependencies
    - Intuitive navigation
 
 2. **Efficient Workflow**
@@ -24,9 +24,9 @@ Bold Brew offers several advantages over traditional command-line package manage
    - Batch operations
 
 3. **Better Organization**
-   - Group packages by category
+   - Filter by installed, outdated, leaves, casks, or formulae
    - Track package status
-   - Monitor system health
+   - See deprecated and disabled package warnings
 
 ## Installation
 
@@ -40,7 +40,7 @@ brew install bbrew
 
 ### 1. Package Search
 - Real-time search as you type
-- Filter by name, description, or category
+- Match by name or description
 - View package details before installation
 
 ### 2. Package Management
@@ -48,10 +48,9 @@ brew install bbrew
 - Update packages individually or in bulk
 - View package dependencies
 
-### 3. System Monitoring
-- Check Homebrew system status
-- Monitor disk usage
-- View installation logs
+### 3. Command Output
+- Follow installs, updates, and removals as they run
+- Read the live command output in the output panel
 
 ### 4. User Interface
 - Keyboard-driven navigation
@@ -72,8 +71,8 @@ brew install bbrew
 
 3. **Dependency Management**
    - Review dependencies before installation
-   - Clean up orphaned packages
-   - Monitor disk usage
+   - Use the leaves filter to see what you installed on request
+   - Clean up packages you no longer need
 
 ## Tips and Tricks
 
@@ -81,12 +80,12 @@ brew install bbrew
    - `?` - Show help
    - `q` - Quit
    - `space` - Select/deselect
-   - `enter` - Execute action
+   - `i` / `u` / `r` - Install, update, or remove the selected packages
 
 2. **Search Tips**
    - Use partial matches
-   - Filter by category
-   - Sort by various criteria
+   - Combine search with filters (installed, outdated, casks, ...)
+   - Sort by downloads, name, or type
 
 3. **Maintenance**
    - Regular cleanup

@@ -181,7 +181,7 @@ Bold Brew (bbrew) solves these challenges by offering an elegant TUI (Terminal U
 1. **Intuitive Visualization** - See all installed packages in an organized interface
 2. **Simplified Updates** - Update single or multiple packages with a few keystrokes
 3. **Instant Search** - Find new packages in real-time as you type
-4. **Clear Dependencies** - Graphical display of package relationships
+4. **Package Details** - Versions, dependencies, and download stats at a glance
 5. **Efficient Management** - Install and uninstall packages without memorizing commands
 
 ### Installing Bold Brew

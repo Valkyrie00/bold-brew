@@ -27,7 +27,7 @@ These tags appear throughout the interface, making it instantly clear whether yo
 
 ### Smart Leaves Filter
 
-Tired of seeing all those dependency packages cluttering your installed list? The new **Leaves Filter** (press `L`) shows only packages you explicitly installed, hiding all the dependencies that came along for the ride.
+Tired of seeing all those dependency packages cluttering your installed list? The new **Leaves Filter** (press `l`) shows only packages you explicitly installed, hiding all the dependencies that came along for the ride.
 
 **Perfect for:**
 - Cleaning up your system by identifying what you actually need
@@ -104,30 +104,31 @@ Or download from the [releases page](https://github.com/Valkyrie00/bold-brew/rel
 
 ### Managing Casks
 
-1. **Filter Casks Only**: Press `C` to show only Cask packages
+1. **Filter Casks Only**: Press `c` to show only Cask packages
 2. **Search Casks**: Type `/` and search for your favorite GUI app (e.g., "chrome", "vscode", "docker")
-3. **Install a Cask**: Select it and press `I`
-4. **Update Casks**: Press `U` on any outdated Cask, or `Ctrl+U` to update all
+3. **Install a Cask**: Select it and press `i`
+4. **Update Casks**: Press `u` on any outdated Cask, or `Ctrl+U` to update all
 
 ### Using the Leaves Filter
 
-1. Press `L` to activate the Leaves filter
+1. Press `l` to activate the Leaves filter
 2. Browse only the packages you explicitly installed
 3. Identify packages you no longer need
-4. Press `R` to remove unwanted packages
+4. Press `r` to remove unwanted packages
 
 ### Keyboard Shortcuts Reference
 
 #### Filters
-- `F` - Filter installed packages
-- `O` - Filter outdated packages
-- `L` - Filter leaves (explicitly installed, no dependencies)
-- `C` - Filter casks only
+- `f` - Filter installed packages
+- `o` - Filter outdated packages
+- `l` - Filter leaves (explicitly installed, no dependencies)
+- `c` - Filter casks only
+- `F` - Filter formulae only
 
 #### Package Operations
-- `I` - Install selected package
-- `U` - Update selected package
-- `R` - Remove selected package
+- `i` - Install selected package
+- `u` - Update selected package
+- `r` - Remove selected package
 - `Ctrl+U` - Update all outdated packages
 
 ## 🌐 Cross-Platform Support
@@ -148,7 +149,7 @@ We're not stopping here! Future plans include:
 - **Themes** - Customizable color schemes
 - **Plugin system** - Extend Bold Brew with custom functionality
 
-> **Update:** Tap management and Brewfile Mode with remote URL support are now available! [Read more](/blog/brewfile-mode-remote-support.html)
+> **Update:** Tap management and Brewfile Mode with remote URL support are now available! [Read more](/blog/brewfile-mode-remote-support.html) Package pinning arrived in v2.4. [Read more](/blog/bold-brew-2-4-multi-select-pinning-flathub.html)
 
 ## 🙏 Acknowledgments
 

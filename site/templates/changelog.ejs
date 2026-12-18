@@ -9,10 +9,29 @@
 
         <div class="changelog-entry latest">
             <div class="changelog-version">
-                <h2>v2.3.0</h2>
+                <h2>v2.4.0</h2>
                 <span class="badge">Latest</span>
             </div>
-            <p class="changelog-date">2025</p>
+            <p class="changelog-date">December 2026</p>
+            <ul>
+                <li><strong>Multi-select:</strong> <kbd>Space</kbd> selects and unselects packages, then <kbd>i</kbd>, <kbd>u</kbd>, <kbd>r</kbd> act on all of them after a confirmation that lists their names; a <code>Selected: N</code> counter shows the count and <kbd>Esc</kbd> on the table clears the selection</li>
+                <li><strong>Pin/unpin:</strong> <kbd>t</kbd> runs <code>brew pin</code>/<code>brew unpin</code> (casks need Homebrew 5.1.12+); pinned packages are shown as <code>(pinned)</code> and skipped by update and remove</li>
+                <li><strong>Homepage and sorting:</strong> <kbd>h</kbd> opens the package homepage; <kbd>s</kbd> now cycles None → Downloads → Name → Type, and the cursor stays on the same package when the list is re-sorted</li>
+                <li><strong>Flatpak (Linux):</strong> Flathub apps are listed in the normal package list as <code>[P]</code> with their app names; <kbd>P</kbd> toggles a Flatpak filter; system-wide Flatpaks can be removed and updated; <code>flatpak</code> runs detached from the terminal so polkit prompts can no longer take over the TUI</li>
+                <li><strong>This OS only:</strong> <kbd>p</kbd> hides packages Homebrew marks as unsupported on your OS or CPU architecture (off by default; installed packages always stay visible)</li>
+                <li><strong>Brewfile mode:</strong> the list appears before tap info finishes loading; tap packages listed by full name (<code>user/repo/name</code>) resolve correctly and are installed by their tap-qualified name; bbrew asks before adding the taps listed in a remote Brewfile</li>
+                <li><strong>Vulnerability scan:</strong> <kbd>v</kbd> reads the current <code>brew vulns --json</code> format (it used to report no vulnerabilities for every formula) and sorts results by severity</li>
+                <li><strong>Export:</strong> <kbd>e</kbd> writes the taps of tap formulae and casks and uses tap-qualified names, like <code>brew bundle dump</code>, and asks before overwriting an existing <code>~/Brewfile</code></li>
+                <li><strong>UI:</strong> confirmation dialogs open with Confirm focused; ANSI yellow keeps text readable on light terminals; the help screen is sized to its content and scrolls on short terminals</li>
+                <li>The <code>valkyrie00/bbrew</code> tap is deprecated: install with <code>brew install bbrew</code> from <code>homebrew/core</code></li>
+            </ul>
+        </div>
+
+        <div class="changelog-entry">
+            <div class="changelog-version">
+                <h2>v2.3.0</h2>
+            </div>
+            <p class="changelog-date">July 2026</p>
             <ul>
                 <li>Full Homebrew 6.0 compatibility (tap trust, ask mode, JSON v2 API)</li>
                 <li>Vulnerability scanning with <code>brew vulns</code> integration (press <kbd>v</kbd>)</li>
@@ -21,7 +40,35 @@
                 <li>Formulae-only filter (press <kbd>F</kbd>)</li>
                 <li>Sort modes — by downloads or name (press <kbd>s</kbd>)</li>
                 <li>Brewfile export (press <kbd>e</kbd>) — saves to ~/Brewfile</li>
+                <li>Deprecated and disabled package warnings</li>
                 <li>CI pipeline with tests and coverage</li>
+                <li>v2.3.1 – v2.3.3: Mac App Store and outdated-cask fixes, no more hangs on <code>sudo</code> prompts, version check that follows your install source, Go 1.26</li>
+            </ul>
+        </div>
+
+        <div class="changelog-entry">
+            <div class="changelog-version">
+                <h2>v2.2.0</h2>
+            </div>
+            <p class="changelog-date">December 2025</p>
+            <ul>
+                <li>Remote Brewfile support (HTTPS URLs)</li>
+                <li>Third-party taps in Brewfiles, installed automatically</li>
+                <li>Help screen (press <kbd>?</kbd>)</li>
+                <li><code>--version</code> and <code>--help</code> flags</li>
+                <li>One-line install script</li>
+            </ul>
+        </div>
+
+        <div class="changelog-entry">
+            <div class="changelog-version">
+                <h2>v2.1.0</h2>
+            </div>
+            <p class="changelog-date">November 2025</p>
+            <ul>
+                <li>Brewfile Mode — load curated package collections with <code>bbrew -f</code></li>
+                <li>Color scheme readable across terminal themes</li>
+                <li>v2.1.1: data caching for instant startup</li>
             </ul>
         </div>
 
@@ -41,13 +88,21 @@
 
         <div class="changelog-entry">
             <div class="changelog-version">
+                <h2>v1.8.0</h2>
+            </div>
+            <p class="changelog-date">June 2025</p>
+            <ul>
+                <li>Linux builds</li>
+            </ul>
+        </div>
+
+        <div class="changelog-entry">
+            <div class="changelog-version">
                 <h2>v1.5.0</h2>
             </div>
-            <p class="changelog-date">August 2025</p>
+            <p class="changelog-date">March 2025</p>
             <ul>
-                <li>Brewfile Mode — load curated package collections</li>
-                <li>Remote Brewfile support (HTTPS URLs)</li>
-                <li>Official inclusion in Project Bluefin</li>
+                <li>Outdated filter</li>
             </ul>
         </div>
 
@@ -55,12 +110,12 @@
             <div class="changelog-version">
                 <h2>v1.0.0</h2>
             </div>
-            <p class="changelog-date">2024</p>
+            <p class="changelog-date">February 2025</p>
             <ul>
                 <li>Initial release</li>
-                <li>Homebrew formulae management</li>
-                <li>Fuzzy search with analytics</li>
-                <li>Smart filters (installed, outdated)</li>
+                <li>Homebrew formulae management (install, update, remove)</li>
+                <li>Search across all formulae</li>
+                <li>Installed filter</li>
                 <li>Keyboard-driven interface</li>
             </ul>
         </div>

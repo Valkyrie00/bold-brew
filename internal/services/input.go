@@ -703,11 +703,11 @@ func (s *InputService) handleUpdateAllPackagesEvent() {
 			s.appService.app.QueueUpdateDraw(func() {
 				s.layout.GetNotifier().ShowWarning("Updating all Homebrew packages...")
 			})
+			// A failure in one step doesn't skip the next: brew may have upgraded
+			// some packages before failing, and Flatpaks are independent.
+			var failed []string
 			if err := s.brewService.UpdateAllPackages(s.outputWriter()); err != nil {
-				s.appService.app.QueueUpdateDraw(func() {
-					s.layout.GetNotifier().ShowError("Failed to update Homebrew packages")
-				})
-				return
+				failed = append(failed, "Homebrew")
 			}
 
 			if s.flatpakService.IsFlatpakInstalled() {
@@ -715,17 +715,18 @@ func (s *InputService) handleUpdateAllPackagesEvent() {
 					s.layout.GetNotifier().ShowWarning("Updating all Flatpak packages...")
 				})
 				if err := s.flatpakService.UpdateAllPackages(s.outputWriter()); err != nil {
-					s.appService.app.QueueUpdateDraw(func() {
-						s.layout.GetNotifier().ShowError("Failed to update Flatpak packages")
-					})
-					return
+					failed = append(failed, "Flatpak")
 				}
 			}
 
+			s.appService.forceRefreshResults()
 			s.appService.app.QueueUpdateDraw(func() {
+				if len(failed) > 0 {
+					s.layout.GetNotifier().ShowError(fmt.Sprintf("Failed to update %s packages (see output)", strings.Join(failed, " and ")))
+					return
+				}
 				s.layout.GetNotifier().ShowSuccess("Updated all Packages")
 			})
-			s.appService.forceRefreshResults()
 		}()
 	}, s.closeModal)
 }

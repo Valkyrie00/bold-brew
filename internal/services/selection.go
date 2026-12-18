@@ -55,9 +55,6 @@ func (s *AppService) clearSelection() {
 // selectedPackages returns the selected packages in source list order,
 // including ones currently hidden by a search or filter.
 func (s *AppService) selectedPackages() []models.Package {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	source := s.packages
 	if s.IsBrewfileMode() {
 		source = s.brewfilePackages

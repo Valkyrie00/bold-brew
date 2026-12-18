@@ -80,7 +80,7 @@ func TestPlaceholderShowsInstalledStatus(t *testing.T) {
 		masService:       noMas{},
 		dataProvider: brewfileStub{
 			cached:   []models.Package{placeholderPackage("hashicorp/tap/consul-template", models.PackageTypeFormula, "Loading package info...")},
-			formulae: map[string]bool{"consul-template": true},
+			formulae: map[string]bool{"hashicorp/tap/consul-template": true}, // brew list --full-name
 		},
 	}
 

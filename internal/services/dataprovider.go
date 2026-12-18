@@ -48,6 +48,7 @@ type DataProviderInterface interface {
 	GetPackages() *[]models.Package
 
 	// Installation status checks (runs brew list command)
+	RefreshInstalled() error
 	FetchInstalledCaskNames() map[string]bool
 	FetchInstalledFormulaNames() map[string]bool
 
@@ -73,9 +74,6 @@ type DataProvider struct {
 	remoteCasks    *[]models.Cask
 	caskAnalytics  map[string]models.AnalyticsItem
 
-	// Unified package list
-	allPackages *[]models.Package
-
 	prefixPath string
 }
 
@@ -86,7 +84,6 @@ func NewDataProvider() *DataProvider {
 		remoteFormulae:    new([]models.Formula),
 		installedCasks:    new([]models.Cask),
 		remoteCasks:       new([]models.Cask),
-		allPackages:       new([]models.Package),
 	}
 }
 
@@ -728,6 +725,29 @@ func (d *DataProvider) SetupData(forceRefresh bool) error {
 	return nil
 }
 
+// RefreshInstalled re-reads only the installed packages, for the refresh after an
+// install, removal, update or pin. It keeps the remote catalog and analytics in
+// memory: re-downloading ~50 MB of API data after every action was slow, and a
+// failure there used to throw away the fresh installed data as well.
+func (d *DataProvider) RefreshInstalled() error {
+	if formulae, casks, err := d.GetInstalledV2(true); err == nil {
+		*d.installedFormulae = formulae
+		*d.installedCasks = casks
+		return nil
+	}
+	formulae, err := d.GetInstalledFormulae(true)
+	if err != nil {
+		return fmt.Errorf("failed to get installed formulae: %w", err)
+	}
+	casks, err := d.GetInstalledCasks(true)
+	if err != nil {
+		return fmt.Errorf("failed to get installed casks: %w", err)
+	}
+	*d.installedFormulae = formulae
+	*d.installedCasks = casks
+	return nil
+}
+
 // enrichWithAnalytics applies analytics data (rank and download count) to a package.
 func (d *DataProvider) enrichWithAnalytics(pkg *models.Package, analytics map[string]models.AnalyticsItem, name string) {
 	if a, exists := analytics[name]; exists && a.Number > 0 {
@@ -773,22 +793,26 @@ func (d *DataProvider) GetPackages() *[]models.Package {
 		packageMap[cask.Token] = pkg
 	}
 
-	*d.allPackages = make([]models.Package, 0, len(packageMap))
+	// A new slice on every call: the app keeps the list it gets, and a later
+	// refresh must not rewrite it while the UI reads it.
+	all := make([]models.Package, 0, len(packageMap))
 	for _, pkg := range packageMap {
-		*d.allPackages = append(*d.allPackages, pkg)
+		all = append(all, pkg)
 	}
 
-	sort.Slice(*d.allPackages, func(i, j int) bool {
-		return (*d.allPackages)[i].Name < (*d.allPackages)[j].Name
+	sort.Slice(all, func(i, j int) bool {
+		return all[i].Name < all[j].Name
 	})
 
-	return d.allPackages
+	return &all
 }
 
 // fetchInstalledNames returns a map of installed package names for the given type.
 func (d *DataProvider) fetchInstalledNames(packageType string) map[string]bool {
 	result := make(map[string]bool)
-	cmd := brewCommand("list", packageType)
+	// Full names, so a tap package is not mistaken for the core one with the same
+	// short name: compare against Package.BrewName().
+	cmd := brewCommand("list", packageType, "--full-name")
 	output, err := cmd.Output()
 	if err != nil {
 		return result
@@ -801,13 +825,13 @@ func (d *DataProvider) fetchInstalledNames(packageType string) map[string]bool {
 	return result
 }
 
-// FetchInstalledCaskNames returns a map of installed cask names for quick lookup.
+// FetchInstalledCaskNames returns installed cask names (tap-qualified for tap casks, like BrewName()).
 // Note: This runs `brew list --cask` each time it's called.
 func (d *DataProvider) FetchInstalledCaskNames() map[string]bool {
 	return d.fetchInstalledNames("--cask")
 }
 
-// FetchInstalledFormulaNames returns a map of installed formula names for quick lookup.
+// FetchInstalledFormulaNames returns installed formula names (tap-qualified for tap formulae, like BrewName()).
 // Note: This runs `brew list --formula` each time it's called.
 func (d *DataProvider) FetchInstalledFormulaNames() map[string]bool {
 	return d.fetchInstalledNames("--formula")

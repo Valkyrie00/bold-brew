@@ -197,51 +197,54 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 	return filteredSource
 }
 
-// forceRefreshResults forces a refresh of the Homebrew formulae and cask data and updates the results in the UI.
+// forceRefreshResults re-reads the installed packages after an action (or after
+// brew update) and shows the result. All the slow work (brew, flatpak, mas)
+// runs here in the background on local data; the new lists are applied on the
+// UI goroutine, which owns the package lists, so the UI never waits on a lock
+// and never reads a list while it is being rewritten. Refreshes run one at a
+// time.
 func (s *AppService) forceRefreshResults() {
-	// Read the Flatpak install status before taking the lock: it runs flatpak.
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
+
 	var flatpaks []models.Package
 	if s.browsesFlatpaks() {
 		flatpaks = s.loadFlatpakPackages()
 	}
 
-	// Force refresh all data to get up-to-date versions and installed status
-	_ = s.dataProvider.SetupData(true)
+	refreshErr := s.dataProvider.RefreshInstalled()
 	newPackages := s.dataProvider.GetPackages()
 
-	// Fetch tap info before locking: "brew info" is slow and the UI reads under this lock
-	var tapPackages []models.Package
+	var brewfilePackages []models.Package
 	if s.IsBrewfileMode() {
-		tapPackages = s.fetchTapPackages(*newPackages)
-	}
-
-	// If in Brewfile mode, load tap packages and verify installed status
-	s.mu.Lock()
-	s.packages = newPackages
-
-	if s.IsBrewfileMode() {
-		*s.packages = append(*s.packages, tapPackages...)
-		_ = s.loadBrewfilePackages(true)
-		*s.filteredPackages = *s.brewfilePackages
+		*newPackages = append(*newPackages, s.fetchTapPackages(*newPackages)...)
+		brewfilePackages, _, _ = s.buildBrewfilePackages(*newPackages, true)
 	} else {
+		// brew info may lag behind brew list right after an action: trust brew list
 		installedCasks := s.dataProvider.FetchInstalledCaskNames()
 		installedFormulae := s.dataProvider.FetchInstalledFormulaNames()
-		for i := range *s.packages {
-			pkg := &(*s.packages)[i]
+		for i := range *newPackages {
+			pkg := &(*newPackages)[i]
 			if pkg.Type == models.PackageTypeCask {
-				pkg.LocallyInstalled = installedCasks[pkg.Name]
+				pkg.LocallyInstalled = installedCasks[pkg.BrewName()]
 			} else {
-				pkg.LocallyInstalled = installedFormulae[pkg.Name]
+				pkg.LocallyInstalled = installedFormulae[pkg.BrewName()]
 			}
 		}
 		if flatpaks != nil {
-			s.packages = withFlatpaks(*s.packages, flatpaks)
+			newPackages = withFlatpaks(*newPackages, flatpaks)
 		}
-		*s.filteredPackages = *s.packages
 	}
-	s.mu.Unlock()
 
 	s.app.QueueUpdateDraw(func() {
+		if refreshErr != nil {
+			s.layout.GetNotifier().ShowError("Could not refresh the installed packages: the list may be out of date")
+		}
+		s.packages = newPackages
+		if brewfilePackages != nil {
+			*s.brewfilePackages = brewfilePackages
+		}
+		// search() rebuilds filteredPackages and keeps the cursor on its package
 		s.search(s.layout.GetSearch().Field().GetText(), false)
 	})
 }

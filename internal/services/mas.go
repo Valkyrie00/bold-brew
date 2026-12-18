@@ -100,7 +100,7 @@ var errNoMasID = errors.New("no Mac App Store app ID (add id: to the Brewfile en
 // masCommand creates an exec.Cmd for read-only mas commands (list, info),
 // detached from the terminal like brewCommand so nothing can prompt on it.
 func masCommand(args ...string) *exec.Cmd {
-	cmd := exec.Command("mas", args...)
+	cmd := exec.Command("mas", args...) // #nosec G204 - fixed binary, callers pass a subcommand and an app ID
 	cmd.Stdin = nil
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return cmd

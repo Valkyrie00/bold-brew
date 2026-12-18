@@ -51,7 +51,7 @@ func ResolveBrewfilePath(pathOrURL string) (localPath string, cleanup func(), er
 			return "", nil, err
 		}
 		// Return cleanup function that removes the temp file
-		cleanup = func() { os.Remove(localPath) }
+		cleanup = func() { _ = os.Remove(localPath) }
 		return localPath, cleanup, nil
 	}
 
@@ -90,7 +90,7 @@ func downloadBrewfile(url string) (string, error) {
 
 	// Copy content
 	if _, err = io.Copy(tempFile, resp.Body); err != nil {
-		os.Remove(tempFile.Name())
+		_ = os.Remove(tempFile.Name()) // best effort: the copy error is what matters
 		return "", fmt.Errorf("failed to save Brewfile: %w", err)
 	}
 

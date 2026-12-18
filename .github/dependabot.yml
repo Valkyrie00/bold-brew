@@ -7,3 +7,10 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"

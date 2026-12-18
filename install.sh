@@ -130,12 +130,46 @@ setup_brew_env() {
     fi
 }
 
+# Check if a terminal is available to prompt the user
+has_tty() {
+    [ -t 0 ] || { true < /dev/tty; } 2>/dev/null
+}
+
+# Ask for the sudo password up front on macOS.
+# Homebrew's installer runs with NONINTERACTIVE=1, so it only uses `sudo -n`
+# and aborts if the credentials are not already cached.
+cache_sudo_credentials() {
+    if [ "$OS_TYPE" != "macos" ] || [ -n "${CI:-}" ] || [ "$(id -u)" -eq 0 ]; then
+        return
+    fi
+    if ! command_exists sudo || sudo -n true 2>/dev/null || ! has_tty; then
+        return
+    fi
+    
+    info "Homebrew needs administrator access to install into $BREW_PREFIX."
+    echo "    Please enter your password (it is used only by sudo)."
+    # shellcheck disable=SC2024 # stdin may be the piped script, read the password from the terminal
+    if sudo -v < /dev/tty; then
+        # Keep the credentials fresh while Homebrew installs
+        while kill -0 "$$" 2>/dev/null; do
+            sudo -n true 2>/dev/null
+            sleep 50
+        done &
+        SUDO_KEEPALIVE_PID=$!
+        trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null; sudo -k' EXIT
+    else
+        warn "Could not obtain sudo access. The Homebrew installation may fail."
+    fi
+}
+
 # Install Homebrew
 install_homebrew() {
     # On Linux, ensure dependencies are installed first
     if [ "$OS_TYPE" = "linux" ]; then
         install_linux_deps
     fi
+    
+    cache_sudo_credentials
     
     info "Installing Homebrew..."
     echo ""
@@ -212,9 +246,9 @@ main() {
     fi
     
     # Check if bbrew is already installed
-    if command_exists bbrew; then
+    if brew list bbrew >/dev/null 2>&1; then
         warn "Bold Brew is already installed. Upgrading..."
-        brew upgrade bbrew 2>/dev/null || brew install bbrew
+        brew upgrade bbrew
     else
         install_boldbrew
     fi

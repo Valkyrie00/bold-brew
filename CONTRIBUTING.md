@@ -71,6 +71,8 @@ bold-brew/
 │   │   ├── brew.go          # Homebrew command execution
 │   │   ├── dataprovider.go  # Data fetching, caching, and merging
 │   │   ├── input.go         # Keyboard event handlers
+│   │   ├── cli.go           # Non-interactive commands (bbrew list/install/remove/update)
+│   │   ├── operations.go    # Install/remove/update routing shared by the TUI and the CLI
 │   │   ├── search.go        # Search, filter, and sort logic
 │   │   ├── brewfile.go      # Brewfile parsing and loading
 │   │   ├── export.go        # Brewfile export generation

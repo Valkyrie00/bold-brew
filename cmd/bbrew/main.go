@@ -9,6 +9,11 @@ import (
 )
 
 func main() {
+	// Subcommands (list, install, ...) run without the TUI
+	if len(os.Args) > 1 && services.IsCLICommand(os.Args[1]) {
+		os.Exit(services.RunCLI(os.Args[1:], os.Stdout, os.Stderr))
+	}
+
 	// Define flags
 	brewfilePath := flag.String("f", "", "Path to Brewfile (show only packages from this Brewfile)")
 	showVersion := flag.Bool("v", false, "Show version information")
@@ -17,7 +22,7 @@ func main() {
 	// Custom usage message
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Bold Brew - A TUI for Homebrew package management\n\n")
-		fmt.Fprintf(os.Stderr, "Usage: bbrew [options]\n\n")
+		fmt.Fprintf(os.Stderr, "Usage: bbrew [options]\n       bbrew <command> [flags] [args]\n\n")
 		fmt.Fprintf(os.Stderr, "Options:\n")
 		fmt.Fprintf(os.Stderr, "  -f <path|url> Path or URL to Brewfile\n")
 		fmt.Fprintf(os.Stderr, "  -v, --version Show version information\n")
@@ -26,6 +31,9 @@ func main() {
 		fmt.Fprintf(os.Stderr, "  bbrew                    Launch the TUI with all packages\n")
 		fmt.Fprintf(os.Stderr, "  bbrew -f ~/Brewfile      Launch with packages from local Brewfile\n")
 		fmt.Fprintf(os.Stderr, "  bbrew -f https://...     Launch with packages from remote Brewfile\n")
+		fmt.Fprintf(os.Stderr, "  bbrew list --installed --json\n")
+		fmt.Fprintf(os.Stderr, "  bbrew install wget --json\n\n")
+		services.PrintCLIUsage(os.Stderr)
 	}
 
 	flag.Parse()

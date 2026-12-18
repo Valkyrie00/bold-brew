@@ -91,52 +91,29 @@ func (s *InputService) handleToggleSelectionEvent() {
 	}
 }
 
+// ops returns the package routing used by the TUI actions.
+func (s *InputService) ops() packageOps {
+	return packageOps{brew: s.brewService, flatpak: s.flatpakService, mas: s.appService.masService}
+}
+
 func (s *InputService) installPackage(pkg models.Package) error {
-	switch pkg.Type {
-	case models.PackageTypeFlatpak:
-		// Installs go to the user installation, which needs a user-level
-		// flathub remote. Brewfile mode adds it at load; the normal list
-		// may not have it yet.
-		if err := s.flatpakService.EnsureFlathubRemote(s.outputWriter()); err != nil {
-			return err
-		}
-		return s.flatpakService.InstallPackage(pkg, s.outputWriter())
-	case models.PackageTypeMas:
-		return s.appService.masService.InstallApp(pkg, s.outputWriter())
-	default:
-		return s.brewService.InstallPackage(pkg, s.outputWriter())
-	}
+	return s.ops().install(pkg, s.outputWriter())
 }
 
 func (s *InputService) removePackage(pkg models.Package) error {
-	switch pkg.Type {
-	case models.PackageTypeFlatpak:
-		return s.flatpakService.RemovePackage(pkg, s.outputWriter())
-	case models.PackageTypeMas:
-		return s.appService.masService.RemoveApp(pkg, s.outputWriter())
-	default:
-		return s.brewService.RemovePackage(pkg, s.outputWriter())
-	}
+	return s.ops().remove(pkg, s.outputWriter())
 }
 
 func (s *InputService) updatePackage(pkg models.Package) error {
-	switch pkg.Type {
-	case models.PackageTypeFlatpak:
-		return s.flatpakService.UpdatePackage(pkg, s.outputWriter())
-	case models.PackageTypeMas:
-		// MAS apps are updated through the App Store; no CLI update supported
-		return nil
-	default:
-		return s.brewService.UpdatePackage(pkg, s.outputWriter())
-	}
+	return s.ops().update(pkg, s.outputWriter())
 }
 
 func (s *InputService) handleSelectedInstall() {
 	s.runSelected(batchOperation{
 		actionVerb:    "Installing",
 		actionTag:     "INSTALL",
-		skipCondition: func(pkg models.Package) bool { return pkg.LocallyInstalled },
-		skipReason:    "already installed",
+		skipCondition: skipInstall,
+		skipReason:    skipReasonInstalled,
 		execute:       s.installPackage,
 	}, "Install")
 }
@@ -145,21 +122,19 @@ func (s *InputService) handleSelectedRemove() {
 	s.runSelected(batchOperation{
 		actionVerb:    "Removing",
 		actionTag:     "REMOVE",
-		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
-		skipReason:    "not installed",
+		skipCondition: skipRemove,
+		skipReason:    skipReasonNotInstalled,
 		execute:       s.removePackage,
 	}, "Remove")
 }
 
 func (s *InputService) handleSelectedUpdate() {
 	s.runSelected(batchOperation{
-		actionVerb: "Updating",
-		actionTag:  "UPDATE",
-		skipCondition: func(pkg models.Package) bool {
-			return !pkg.LocallyInstalled || pkg.Type == models.PackageTypeMas
-		},
-		skipReason: "not installed or not updatable",
-		execute:    s.updatePackage,
+		actionVerb:    "Updating",
+		actionTag:     "UPDATE",
+		skipCondition: skipUpdate,
+		skipReason:    skipReasonNotUpdatable,
+		execute:       s.updatePackage,
 	}, "Update")
 }
 

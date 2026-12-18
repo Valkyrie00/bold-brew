@@ -773,8 +773,8 @@ func (s *InputService) handleInstallAllPackagesEvent() {
 	s.handleBatchPackageOperation(batchOperation{
 		actionVerb:    "Installing",
 		actionTag:     "INSTALL",
-		skipCondition: func(pkg models.Package) bool { return pkg.LocallyInstalled },
-		skipReason:    "already installed",
+		skipCondition: skipInstall,
+		skipReason:    skipReasonInstalled,
 		execute:       s.installPackage,
 	})
 }
@@ -784,8 +784,8 @@ func (s *InputService) handleRemoveAllPackagesEvent() {
 	s.handleBatchPackageOperation(batchOperation{
 		actionVerb:    "Removing",
 		actionTag:     "REMOVE",
-		skipCondition: func(pkg models.Package) bool { return !pkg.LocallyInstalled },
-		skipReason:    "not installed",
+		skipCondition: skipRemove,
+		skipReason:    skipReasonNotInstalled,
 		execute:       s.removePackage,
 	})
 }

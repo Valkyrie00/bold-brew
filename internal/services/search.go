@@ -117,15 +117,17 @@ func (s *AppService) applySortOrder(list []models.Package) {
 			return list[i].Analytics90dDownloads > list[j].Analytics90dDownloads
 		})
 	case models.SortByName:
+		// Sort by the name shown in the table, so MAS and Flatpak apps sort by
+		// their app name rather than their ID
 		sort.Slice(list, func(i, j int) bool {
-			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+			return strings.ToLower(list[i].Label()) < strings.ToLower(list[j].Label())
 		})
 	case models.SortByType:
 		sort.Slice(list, func(i, j int) bool {
 			if ri, rj := typeSortRank(list[i].Type), typeSortRank(list[j].Type); ri != rj {
 				return ri < rj
 			}
-			return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+			return strings.ToLower(list[i].Label()) < strings.ToLower(list[j].Label())
 		})
 	default: // SortNone - no sorting
 	}
@@ -185,6 +187,8 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 			include = info.Type == models.PackageTypeCask
 		case FilterFormulae:
 			include = info.Type == models.PackageTypeFormula
+		case FilterFlatpaks:
+			include = info.Type == models.PackageTypeFlatpak
 		}
 		if include {
 			*filteredSource = append(*filteredSource, info)

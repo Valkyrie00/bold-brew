@@ -254,3 +254,21 @@ func TestPackageLabel_CaskUsesName(t *testing.T) {
 		t.Errorf("Label() = %q, want %q", got, "firefox")
 	}
 }
+
+func TestPackageLabel_FlatpakUsesDisplayName(t *testing.T) {
+	pkg := Package{
+		Name:        "com.heroicgameslauncher.hgl",
+		DisplayName: "Heroic",
+		Type:        PackageTypeFlatpak,
+	}
+	if got := pkg.Label(); got != "Heroic" {
+		t.Errorf("Label() = %q, want %q", got, "Heroic")
+	}
+}
+
+func TestPackageLabel_FlatpakFallsBackToName(t *testing.T) {
+	pkg := Package{Name: "org.example.NotOnFlathub", Type: PackageTypeFlatpak}
+	if got := pkg.Label(); got != "org.example.NotOnFlathub" {
+		t.Errorf("Label() = %q, want %q", got, "org.example.NotOnFlathub")
+	}
+}

@@ -75,3 +75,39 @@ func TestFilterPackages_DoesNotReorderSource(t *testing.T) {
 		t.Errorf("SortNone after sorting = %v, want original order %v", got, original)
 	}
 }
+
+// MAS and Flatpak rows show their app name, so sorting by name uses it too
+// instead of the numeric or reverse-DNS ID.
+func TestApplySortOrder_ByNameUsesShownName(t *testing.T) {
+	list := []models.Package{
+		{Name: "wget", Type: models.PackageTypeFormula},
+		{Name: "com.heroicgameslauncher.hgl", DisplayName: "Heroic", Type: models.PackageTypeFlatpak},
+		{Name: "497799835", DisplayName: "Xcode", Type: models.PackageTypeMas},
+		{Name: "org.gnome.Calculator", DisplayName: "Calculator", Type: models.PackageTypeFlatpak},
+		{Name: "firefox", Type: models.PackageTypeCask},
+	}
+	s := &AppService{activeSort: models.SortByName}
+	s.applySortOrder(list)
+
+	got := make([]string, len(list))
+	for i := range list {
+		got[i] = list[i].Label()
+	}
+	if want := []string{"Calculator", "firefox", "Heroic", "wget", "Xcode"}; !slices.Equal(got, want) {
+		t.Errorf("sorted by name = %v, want %v", got, want)
+	}
+}
+
+func TestApplyFilter_Flatpaks(t *testing.T) {
+	packages := []models.Package{
+		{Name: "wget", Type: models.PackageTypeFormula},
+		{Name: "com.heroicgameslauncher.hgl", Type: models.PackageTypeFlatpak},
+		{Name: "firefox", Type: models.PackageTypeCask},
+		{Name: "org.gnome.Calculator", Type: models.PackageTypeFlatpak},
+	}
+	s := &AppService{activeFilter: FilterFlatpaks}
+
+	if got := packageNames(*s.applyFilter(&packages)); !slices.Equal(got, []string{"com.heroicgameslauncher.hgl", "org.gnome.Calculator"}) {
+		t.Errorf("Flatpak filter = %v, want only the two Flatpaks", got)
+	}
+}

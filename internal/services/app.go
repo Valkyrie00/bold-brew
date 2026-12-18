@@ -27,6 +27,7 @@ type AppServiceInterface interface {
 	Boot() (err error)
 	BuildApp()
 	SetBrewfilePath(path string)
+	SetBrewfileSource(url string)
 	IsBrewfileMode() bool
 	GetBrewfilePackages() *[]models.Package
 }
@@ -52,9 +53,11 @@ type AppService struct {
 	selected         map[string]bool // Multi-selected packages, see selection.go
 
 	// Brewfile support
-	brewfilePath     string
-	brewfilePackages *[]models.Package
-	brewfileTaps     []string // Taps required by the Brewfile
+	brewfilePath       string
+	brewfileSource     string // URL the Brewfile was downloaded from; empty for a local file
+	brewfilePackages   *[]models.Package
+	brewfileTaps       []string                     // Taps required by the Brewfile
+	brewfileTapOptions map[string]models.TapOptions // URL and trust per tap
 
 	brewService       BrewServiceInterface
 	flatpakService    FlatpakServiceInterface
@@ -104,6 +107,7 @@ var NewAppService = func() AppServiceInterface {
 func (s *AppService) GetApp() *tview.Application    { return s.app }
 func (s *AppService) GetLayout() ui.LayoutInterface { return s.layout }
 func (s *AppService) SetBrewfilePath(path string)   { s.brewfilePath = path }
+func (s *AppService) SetBrewfileSource(url string)  { s.brewfileSource = url }
 func (s *AppService) IsBrewfileMode() bool          { return s.brewfilePath != "" }
 
 // outputWriter returns a thread-safe writer that streams to the output panel.

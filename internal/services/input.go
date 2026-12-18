@@ -53,6 +53,7 @@ func (a *InputAction) matches(event *tcell.EventKey) bool {
 type InputServiceInterface interface {
 	HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKey
 	EnableBrewfileMode()
+	Confirm(text string) bool
 }
 
 // InputService implements the InputServiceInterface and handles key events for the application.
@@ -63,8 +64,9 @@ type InputService struct {
 	flatpakService FlatpakServiceInterface
 	keyActions     []*InputAction
 	legendEntries  []struct{ KeySlug, Name string }
-	helpOpen       bool // The help screen handles its own keys while open
-	modalOpen      bool // A confirmation dialog is open: only Esc and the dialog's keys apply
+	helpOpen       bool   // The help screen handles its own keys while open
+	modalOpen      bool   // A confirmation dialog is open: only Esc and the dialog's keys apply
+	modalCancel    func() // The open dialog's cancel action, run by Esc
 
 	// Actions for each key input
 	ActionSearch          *InputAction
@@ -253,7 +255,12 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 	// dialog (Tab, arrows, Enter): q must not quit and i/r must not stack another one.
 	if s.modalOpen {
 		if event.Key() == tcell.KeyEsc {
-			s.handleBack()
+			// The dialog's own cancel action, so whoever waits for the answer gets one
+			if s.modalCancel != nil {
+				s.modalCancel()
+			} else {
+				s.closeModal()
+			}
 			return nil
 		}
 		return event
@@ -277,6 +284,7 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 // handleBack is called when the user presses the back key (Esc).
 func (s *InputService) handleBack() {
 	s.modalOpen = false
+	s.modalCancel = nil
 	// Esc also closes modals, and cancelling one must keep the selection.
 	if s.layout.GetTable().View().HasFocus() {
 		s.appService.clearSelection()
@@ -563,12 +571,30 @@ func (s *InputService) handleVulnInstallPrompt() {
 func (s *InputService) showModal(text string, confirmFunc func(), cancelFunc func()) {
 	modal := s.layout.GetModal().Build(text, confirmFunc, cancelFunc)
 	s.modalOpen = true
+	s.modalCancel = cancelFunc
 	s.appService.app.SetRoot(modal, true)
+}
+
+// Confirm asks text with a confirmation dialog from a background goroutine and
+// waits for the answer: Confirm, or Cancel/Esc.
+func (s *InputService) Confirm(text string) bool {
+	answer := make(chan bool, 1)
+	s.appService.app.QueueUpdateDraw(func() {
+		s.showModal(text, func() {
+			s.closeModal()
+			answer <- true
+		}, func() {
+			s.closeModal()
+			answer <- false
+		})
+	})
+	return <-answer
 }
 
 // closeModal closes the currently displayed modal dialog and returns focus to the main table view.
 func (s *InputService) closeModal() {
 	s.modalOpen = false
+	s.modalCancel = nil
 	s.appService.app.SetRoot(s.layout.Root(), true)
 	s.appService.app.SetFocus(s.layout.GetTable().View())
 }

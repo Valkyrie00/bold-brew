@@ -55,12 +55,9 @@ func (h *HelpScreen) Build(mainContent tview.Primitive) *tview.Pages {
 		SetTitle(" Help ").
 		SetTitleAlign(tview.AlignCenter)
 
-	// Calculate box dimensions
-	boxHeight := 23
+	// Size the box to its content, so new shortcuts never fall off the bottom.
+	boxHeight := helpBoxHeight(content)
 	boxWidth := 55
-	if h.isBrewfile {
-		boxHeight = 27 // Extra space for Brewfile section
-	}
 
 	// Center the frame in a flex layout
 	centered := tview.NewFlex().
@@ -78,6 +75,15 @@ func (h *HelpScreen) Build(mainContent tview.Primitive) *tview.Pages {
 		AddPage("help", centered, true, true)
 
 	return h.pages
+}
+
+// helpFrameRows is the space the frame takes around the text: the border
+// (top and bottom) plus the one-row padding set by SetBorders.
+const helpFrameRows = 4
+
+// helpBoxHeight returns the box height that shows every line of content.
+func helpBoxHeight(content string) int {
+	return strings.Count(content, "\n") + 1 + helpFrameRows
 }
 
 // buildHelpContent generates the formatted help text

@@ -53,6 +53,7 @@ changelog:
       - "^ci:"
       - "^chore:"
       - "^style:"
+      - "^build\\(deps\\):"
       - "Merge pull request"
       - "Merge branch"
   groups:
@@ -74,3 +75,5 @@ changelog:
     - title: "🔒 Security"
       regexp: "^.*security[(\\w)]*:.*$"
       order: 5
+    - title: "Other changes"
+      order: 999

@@ -6,11 +6,12 @@
 
 # Default values (can be overridden by .env or command line)
 APP_NAME ?= bbrew
-APP_VERSION ?= 0.0.1-local
+APP_VERSION ?= $(or $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//'),0.0.1-local)
 CONTAINER_IMAGE_NAME ?= bbrew
 BUILD_GOVERSION ?= 1.26.12
 BUILD_GOOS ?= $(shell go env GOOS)
 BUILD_GOARCH ?= $(shell go env GOARCH)
+LDFLAGS = -X 'bbrew/internal/services.AppVersion=$(APP_VERSION)'
 
 # Container runtime command
 CONTAINER_RUN = podman run --rm -v $(PWD):/app $(CONTAINER_IMAGE_NAME)
@@ -59,11 +60,11 @@ build-snapshot: container-build-image ## Build snapshot without release
 .PHONY: build
 build: container-build-image ## Build the application binary
 	@$(CONTAINER_RUN) env GOOS=$(BUILD_GOOS) GOARCH=$(BUILD_GOARCH) \
-		go build -o $(APP_NAME) ./cmd/$(APP_NAME)
+		go build -ldflags "$(LDFLAGS)" -o $(APP_NAME) ./cmd/$(APP_NAME)
 
 .PHONY: build-local
 build-local: ## Build locally without container (requires Go installed)
-	@go build -o $(APP_NAME) ./cmd/$(APP_NAME)
+	@go build -ldflags "$(LDFLAGS)" -o $(APP_NAME) ./cmd/$(APP_NAME)
 
 .PHONY: run
 run: build ## Build and run the application
@@ -135,7 +136,7 @@ dev-site: build-site serve-site ## Build and serve the website
 ##############################
 .PHONY: install
 install: build-local ## Install binary to $GOPATH/bin
-	@go install ./cmd/$(APP_NAME)
+	@go install -ldflags "$(LDFLAGS)" ./cmd/$(APP_NAME)
 
 .PHONY: deps
 deps: ## Download and tidy dependencies

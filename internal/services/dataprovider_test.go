@@ -7,6 +7,7 @@ import (
 )
 
 func TestGetTapPackages_SkipsMasEntries(t *testing.T) {
+	useTempCacheDir(t)
 	d := &DataProvider{}
 
 	entries := []models.BrewfileEntry{
@@ -32,6 +33,7 @@ func TestGetTapPackages_SkipsMasEntries(t *testing.T) {
 }
 
 func TestGetTapPackages_MixedEntries(t *testing.T) {
+	useTempCacheDir(t)
 	d := &DataProvider{}
 
 	entries := []models.BrewfileEntry{
@@ -118,7 +120,7 @@ func TestIndexPackage(t *testing.T) {
 }
 
 func TestGetCachedTapPackages_Placeholders(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	useTempCacheDir(t)
 	d := &DataProvider{}
 
 	existing := map[string]models.Package{"git": {Name: "git", Version: "2.0"}}

@@ -158,14 +158,14 @@ func (s *AppService) updateHomeBrew() {
 		})
 		// Still refresh: the installed status comes from a cache that can be an
 		// hour old, and Brewfile placeholders need their package details
-		s.forceRefreshResults()
+		s.refreshAll()
 		return
 	}
 	// Clear loading message and update results
 	s.app.QueueUpdateDraw(func() {
 		s.layout.GetNotifier().ShowSuccess("Homebrew formulae updated successfully")
 	})
-	s.forceRefreshResults()
+	s.refreshAll()
 }
 
 // BuildApp builds the application layout, sets up event handlers, and initializes the UI components.

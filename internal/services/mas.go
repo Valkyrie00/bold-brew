@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -114,6 +115,7 @@ func (s *MasService) InstallApp(info models.Package, output io.Writer) error {
 		return errNoMasID
 	}
 	cmd := exec.Command("mas", "install", info.Name) // #nosec G204
+	cmd.Stdin = os.Stdin                             // the password prompt may read it
 	return ExecuteCommand(cmd, output)
 }
 
@@ -124,5 +126,6 @@ func (s *MasService) RemoveApp(info models.Package, output io.Writer) error {
 		return errNoMasID
 	}
 	cmd := exec.Command("mas", "uninstall", info.Name) // #nosec G204
+	cmd.Stdin = os.Stdin                               // the password prompt may read it
 	return ExecuteCommand(cmd, output)
 }

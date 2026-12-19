@@ -40,7 +40,7 @@ func TestHelpShowsEveryLine(t *testing.T) {
 		}
 		drawn := sb.String()
 
-		for _, want := range []string{"Update all", "Press any key to close"} {
+		for _, want := range []string{"Update all", "Press any key or click to close"} {
 			if !strings.Contains(drawn, want) {
 				t.Errorf("brewfile=%v: %q is not visible in the help box", brewfile, want)
 			}
@@ -97,7 +97,7 @@ func TestHelpScrollsOnShortTerminal(t *testing.T) {
 	if !strings.ContainsAny(drawn, "┌╔") || !strings.ContainsAny(drawn, "└╚") {
 		t.Fatalf("the box does not fit on an 80×24 screen:\n%s", drawn)
 	}
-	if strings.Contains(drawn, "Press any key to close") {
+	if strings.Contains(drawn, "Press any key or click to close") {
 		t.Fatalf("setup: the whole help fits on 24 rows, nothing to scroll:\n%s", drawn)
 	}
 
@@ -105,7 +105,7 @@ func TestHelpScrollsOnShortTerminal(t *testing.T) {
 		press(tcell.KeyDown, 0)
 	}
 	press(tcell.KeyRune, 'j')
-	if drawn := drawHelp(t, pages, 80, 24); !strings.Contains(drawn, "Press any key to close") {
+	if drawn := drawHelp(t, pages, 80, 24); !strings.Contains(drawn, "Press any key or click to close") {
 		t.Errorf("scrolling down did not reveal the last line:\n%s", drawn)
 	}
 	if closed != 0 {

@@ -60,10 +60,11 @@ func (h *HelpScreen) Build(mainContent tview.Primitive, onClose func()) *tview.P
 	// Size the box to its content, so new shortcuts never fall off the bottom,
 	// and keep it on screen so short terminals can scroll it.
 	centered := &helpBox{
-		Box:    tview.NewBox(),
-		frame:  frame,
-		width:  55,
-		height: helpBoxHeight(content),
+		Box:     tview.NewBox(),
+		frame:   frame,
+		width:   55,
+		height:  helpBoxHeight(content),
+		onClose: onClose,
 	}
 
 	// Create pages with main content as background and help as overlay
@@ -104,6 +105,7 @@ type helpBox struct {
 	*tview.Box
 	frame         tview.Primitive
 	width, height int
+	onClose       func()
 }
 
 func (b *helpBox) Draw(screen tcell.Screen) {
@@ -115,7 +117,27 @@ func (b *helpBox) Draw(screen tcell.Screen) {
 
 func (b *helpBox) Focus(delegate func(p tview.Primitive)) { delegate(b.frame) }
 
-func (b *helpBox) HasFocus() bool { return b.frame.HasFocus() }
+// HasFocus also counts the box itself: tview only passes keys to the root when
+// it reports focus, so losing it here would leave the help unable to close.
+func (b *helpBox) HasFocus() bool { return b.frame.HasFocus() || b.Box.HasFocus() }
+
+// MouseHandler keeps the mouse inside the help: the wheel scrolls the text and a
+// click closes it. Box's default handler moved the focus to the bare Box on a
+// click, after which no key reached the help any more.
+func (b *helpBox) MouseHandler() func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(p tview.Primitive)) (consumed bool, capture tview.Primitive) {
+	return b.WrapMouseHandler(func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(p tview.Primitive)) (consumed bool, capture tview.Primitive) {
+		switch action {
+		case tview.MouseScrollUp, tview.MouseScrollDown:
+			if handler := b.frame.MouseHandler(); handler != nil {
+				handler(action, event, setFocus)
+			}
+		case tview.MouseLeftClick, tview.MouseRightClick, tview.MouseMiddleClick:
+			b.onClose()
+		}
+		// Consumed either way: nothing reaches the list behind the help
+		return true, nil
+	})
+}
 
 func (b *helpBox) InputHandler() func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
 	return b.WrapInputHandler(func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
@@ -179,7 +201,7 @@ func (h *HelpScreen) buildHelpContent() string {
 	}
 
 	sb.WriteString("\n")
-	fmt.Fprintf(&sb, "[%s]Press any key to close (↑/↓ to scroll)[-]", h.getColorTag(h.theme.LegendColor))
+	fmt.Fprintf(&sb, "[%s]Press any key or click to close (↑/↓ to scroll)[-]", h.getColorTag(h.theme.LegendColor))
 
 	return sb.String()
 }

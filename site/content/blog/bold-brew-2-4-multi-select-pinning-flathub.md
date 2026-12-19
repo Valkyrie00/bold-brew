@@ -35,10 +35,11 @@ Press **`t`** to pin or unpin the highlighted package (or the selected ones) wit
 - Update (`u`) and remove (`r`) skip it and remind you to press `t` to unpin
 - Pinning casks needs Homebrew 5.1.12 or later
 
-## Homepage and Type Sorting
+## Homepage and Sorting
 
 - Press **`h`** to open the highlighted package's homepage in your browser
-- Sorting (`s`) now cycles **None → Downloads → Name → Type**
+- The list now **starts sorted by downloads**, so the most used packages come first, in the full list and in search results. A Brewfile, being a curated list, starts sorted by name
+- Sorting (`s`) cycles **Downloads → Name → Type**
 - When the list is re-sorted or refreshed, the cursor stays on the same package instead of jumping to another row
 
 ## Flathub Apps in the Normal List (Linux)

@@ -28,7 +28,7 @@ func TestSortMode_Next(t *testing.T) {
 		{SortNone, SortByDownloads},
 		{SortByDownloads, SortByName},
 		{SortByName, SortByType},
-		{SortByType, SortNone},
+		{SortByType, SortByDownloads}, // None is not part of the cycle
 	}
 
 	for _, tt := range tests {

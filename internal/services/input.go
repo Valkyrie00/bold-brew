@@ -245,14 +245,9 @@ func (s *InputService) EnableBrewfileMode() {
 
 // HandleKeyEventInput processes key events and triggers the corresponding actions.
 func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKey {
-	// The search field takes text, and the help screen scrolls or closes on any key:
-	// neither may trigger the shortcuts below (q would quit, f would filter unseen).
-	if s.helpOpen || s.layout.GetSearch().Field().HasFocus() {
-		return event
-	}
-
 	// In a confirmation dialog, Esc cancels it and every other key belongs to the
 	// dialog (Tab, arrows, Enter): q must not quit and i/r must not stack another one.
+	// Checked first: a background dialog can open over the help screen.
 	if s.modalOpen {
 		if event.Key() == tcell.KeyEsc {
 			// The dialog's own cancel action, so whoever waits for the answer gets one
@@ -263,6 +258,12 @@ func (s *InputService) HandleKeyEventInput(event *tcell.EventKey) *tcell.EventKe
 			}
 			return nil
 		}
+		return event
+	}
+
+	// The search field takes text, and the help screen scrolls or closes on any key:
+	// neither may trigger the shortcuts below (q would quit, f would filter unseen).
+	if s.helpOpen || s.layout.GetSearch().Field().HasFocus() {
 		return event
 	}
 
@@ -570,13 +571,15 @@ func (s *InputService) handleVulnInstallPrompt() {
 // This is used for actions like installing, removing, or updating packages, invoking user confirmation.
 func (s *InputService) showModal(text string, confirmFunc func(), cancelFunc func()) {
 	modal := s.layout.GetModal().Build(text, confirmFunc, cancelFunc)
+	s.helpOpen = false // the dialog replaces the help screen, if it was open
 	s.modalOpen = true
 	s.modalCancel = cancelFunc
 	s.appService.app.SetRoot(modal, true)
 }
 
 // Confirm asks text with a confirmation dialog from a background goroutine and
-// waits for the answer: Confirm, or Cancel/Esc.
+// waits for the answer: Confirm, or Cancel/Esc. The dialog opens on its own, so it
+// starts on Cancel: a key press meant for something else must not accept it.
 func (s *InputService) Confirm(text string) bool {
 	answer := make(chan bool, 1)
 	s.appService.app.QueueUpdateDraw(func() {
@@ -587,6 +590,7 @@ func (s *InputService) Confirm(text string) bool {
 			s.closeModal()
 			answer <- false
 		})
+		s.layout.GetModal().View().SetFocus(1)
 	})
 	return <-answer
 }

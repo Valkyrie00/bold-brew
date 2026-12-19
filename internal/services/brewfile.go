@@ -99,6 +99,25 @@ func downloadBrewfile(url string) (string, error) {
 
 // extractQuotedValue extracts the first quoted string from a line.
 // Handles lines like: brew "git", restart_service: true # some "note"
+// stripComment removes a Ruby comment from a Brewfile line: everything from the
+// first # that is not inside a quoted string.
+func stripComment(line string) string {
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+		case c == '#':
+			return line[:i]
+		}
+	}
+	return line
+}
+
 // trustedOption matches `trusted: true` on a Brewfile line.
 var trustedOption = regexp.MustCompile(`\btrusted:\s*true\b`)
 
@@ -161,9 +180,10 @@ func parseBrewfileWithTaps(filepath string) (*models.BrewfileResult, error) {
 	lines := strings.Split(string(data), "\n")
 
 	for _, line := range lines {
-		line = strings.TrimSpace(line)
+		// A trailing comment can contain quotes or "trusted: true" of its own
+		line = strings.TrimSpace(stripComment(line))
 
-		if line == "" || strings.HasPrefix(line, "#") {
+		if line == "" {
 			continue
 		}
 
@@ -472,11 +492,25 @@ func (s *AppService) installBrewfileTapsAtStartup() {
 	// A tap runs its own Ruby code (brew info evaluates its formulae), so taps
 	// from a downloaded Brewfile need the user's OK first.
 	if s.brewfileSource != "" {
+		// Show what will really happen: a friendly tap name can point to any
+		// repository, and trusted: true trusts it without asking again
+		lines := make([]string, 0, len(tapsToInstall))
+		for _, tap := range tapsToInstall {
+			line := tap
+			if opts := s.brewfileTapOptions[tap]; opts.URL != "" {
+				line += " from " + opts.URL
+			}
+			if s.brewfileTapOptions[tap].Trusted {
+				line += " (will be trusted)"
+			}
+			lines = append(lines, line)
+		}
 		question := fmt.Sprintf("This Brewfile was downloaded from\n%s\n\nand adds these taps:\n\n%s\n\nTaps run their own code. Add them?",
-			s.brewfileSource, strings.Join(tapsToInstall, "\n"))
+			s.brewfileSource, strings.Join(lines, "\n"))
 		if !s.inputService.Confirm(question) {
 			s.app.QueueUpdateDraw(func() {
 				s.layout.GetNotifier().ShowWarning(fmt.Sprintf("Skipped %d tap(s) from the remote Brewfile", len(tapsToInstall)))
+				fmt.Fprintf(s.layout.GetOutput().View(), "[TAP] Skipped %s (not confirmed)\n", strings.Join(tapsToInstall, ", "))
 			})
 			return
 		}
@@ -495,8 +529,13 @@ func (s *AppService) installBrewfileTapsAtStartup() {
 		err := s.brewService.InstallTap(tap, opts.URL, s.outputWriter())
 		if err == nil && opts.Trusted {
 			// Homebrew 7 refuses to load formulae from untrusted taps; the Brewfile
-			// asked for this one to be trusted, like `brew bundle` does
-			err = s.brewService.TrustTap(tap, s.outputWriter())
+			// asked for this one to be trusted, like `brew bundle` does. Homebrew
+			// before 7 has no `brew trust`: the tap itself is still installed.
+			if trustErr := s.brewService.TrustTap(tap, s.outputWriter()); trustErr != nil {
+				s.app.QueueUpdateDraw(func() {
+					fmt.Fprintf(s.layout.GetOutput().View(), "[WARN] Could not trust tap %s (brew trust needs Homebrew 7)\n", tap)
+				})
+			}
 		}
 		if err != nil {
 			failed++

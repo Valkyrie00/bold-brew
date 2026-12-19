@@ -42,7 +42,7 @@ func (m *Modal) Build(text string, confirmFunc func(), cancelFunc func()) *tview
 	// The modal is reused: always start on Confirm instead of the last focused button
 	m.view.SetFocus(0)
 	m.view.
-		SetText(text).
+		SetText(tview.Escape(text)). // package names and URLs, not color tags
 		// Add padding to button labels with spaces for better visual appearance
 		AddButtons([]string{"  Confirm  ", "  Cancel  "}).
 		SetDoneFunc(func(buttonIndex int, _ string) {

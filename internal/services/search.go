@@ -204,6 +204,17 @@ func (s *AppService) applyFilter(sourceList *[]models.Package) *[]models.Package
 // and never reads a list while it is being rewritten. Refreshes run one at a
 // time.
 func (s *AppService) forceRefreshResults() {
+	s.refresh(false)
+}
+
+// refreshAll also re-downloads the Homebrew catalog and analytics, for the
+// refresh after `brew update` at startup: it picks up new versions and formulae,
+// and retries a catalog that failed to load at boot (e.g. offline).
+func (s *AppService) refreshAll() {
+	s.refresh(true)
+}
+
+func (s *AppService) refresh(full bool) {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
 
@@ -212,7 +223,16 @@ func (s *AppService) forceRefreshResults() {
 		flatpaks = s.loadFlatpakPackages()
 	}
 
-	refreshErr := s.dataProvider.RefreshInstalled()
+	var refreshErr error
+	if full {
+		if err := s.dataProvider.SetupData(true); err != nil {
+			// Keep what was loaded before, but still pick up what is installed
+			refreshErr = fmt.Errorf("could not download the Homebrew catalog: %w", err)
+			_ = s.dataProvider.RefreshInstalled()
+		}
+	} else {
+		refreshErr = s.dataProvider.RefreshInstalled()
+	}
 	newPackages := s.dataProvider.GetPackages()
 
 	var brewfilePackages []models.Package
@@ -238,7 +258,8 @@ func (s *AppService) forceRefreshResults() {
 
 	s.app.QueueUpdateDraw(func() {
 		if refreshErr != nil {
-			s.layout.GetNotifier().ShowError("Could not refresh the installed packages: the list may be out of date")
+			s.layout.GetNotifier().ShowError("Could not refresh the package list: it may be incomplete or out of date")
+			fmt.Fprintf(s.layout.GetOutput().View(), "[ERROR] %v\n", refreshErr)
 		}
 		s.packages = newPackages
 		if brewfilePackages != nil {

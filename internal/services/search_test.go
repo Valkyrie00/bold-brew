@@ -30,7 +30,8 @@ func TestApplySortOrder(t *testing.T) {
 		want []string
 	}{
 		{models.SortNone, []string{"Zed", "wget", "org.gimp.GIMP", "497799835", "curl", "firefox"}},
-		{models.SortByDownloads, []string{"curl", "wget", "firefox", "Zed", "org.gimp.GIMP", "497799835"}},
+		// Ties at 0 downloads are broken by name: 497799835 before org.gimp.GIMP
+		{models.SortByDownloads, []string{"curl", "wget", "firefox", "Zed", "497799835", "org.gimp.GIMP"}},
 		{models.SortByName, []string{"497799835", "curl", "firefox", "org.gimp.GIMP", "wget", "Zed"}},
 		{models.SortByType, []string{"curl", "wget", "firefox", "Zed", "497799835", "org.gimp.GIMP"}},
 	}
@@ -41,11 +42,7 @@ func TestApplySortOrder(t *testing.T) {
 			s := &AppService{activeSort: tt.sort}
 			s.applySortOrder(list)
 
-			// SortByDownloads has a tie at 0 downloads, so only compare the ranked part
 			got, want := packageNames(list), tt.want
-			if tt.sort == models.SortByDownloads {
-				got, want = got[:4], want[:4]
-			}
 			if !slices.Equal(got, want) {
 				t.Errorf("applySortOrder(%s) = %v, want %v", tt.sort, got, want)
 			}
@@ -109,5 +106,37 @@ func TestApplyFilter_Flatpaks(t *testing.T) {
 
 	if got := packageNames(*s.applyFilter(&packages)); !slices.Equal(got, []string{"com.heroicgameslauncher.hgl", "org.gnome.Calculator"}) {
 		t.Errorf("Flatpak filter = %v, want only the two Flatpaks", got)
+	}
+}
+
+// The normal list starts sorted by downloads (most used first); a Brewfile, a
+// curated list whose Flatpak/mas/tap entries have no download counts, by name.
+func TestDefaultSortMode(t *testing.T) {
+	s := NewAppService().(*AppService)
+	if s.activeSort != models.SortByDownloads {
+		t.Errorf("normal mode starts with %v, want Downloads", s.activeSort)
+	}
+	s.SetBrewfilePath("/tmp/Brewfile")
+	if s.activeSort != models.SortByName {
+		t.Errorf("Brewfile mode starts with %v, want Name", s.activeSort)
+	}
+}
+
+// Packages with the same download count keep a stable order across refreshes.
+func TestSortByDownloadsIsStableForTies(t *testing.T) {
+	base := []models.Package{
+		{Name: "zeta", Type: models.PackageTypeFlatpak},
+		{Name: "alpha", Type: models.PackageTypeFlatpak},
+		{Name: "top", Type: models.PackageTypeFormula, Analytics90dDownloads: 10},
+		{Name: "mid", Type: models.PackageTypeFlatpak},
+	}
+	s := &AppService{activeSort: models.SortByDownloads}
+	for i := 0; i < 20; i++ {
+		list := slices.Clone(base)
+		slices.Reverse(list[:i%len(list)])
+		s.applySortOrder(list)
+		if got := packageNames(list); !slices.Equal(got, []string{"top", "alpha", "mid", "zeta"}) {
+			t.Fatalf("run %d: order = %v", i, got)
+		}
 	}
 }

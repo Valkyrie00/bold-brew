@@ -113,8 +113,13 @@ func typeSortRank(t models.PackageType) int {
 func (s *AppService) applySortOrder(list []models.Package) {
 	switch s.activeSort {
 	case models.SortByDownloads:
+		// Ties (thousands of Flatpak and tap packages have no download count)
+		// are broken by name, so they don't reshuffle on every refresh
 		sort.Slice(list, func(i, j int) bool {
-			return list[i].Analytics90dDownloads > list[j].Analytics90dDownloads
+			if list[i].Analytics90dDownloads != list[j].Analytics90dDownloads {
+				return list[i].Analytics90dDownloads > list[j].Analytics90dDownloads
+			}
+			return strings.ToLower(list[i].Label()) < strings.ToLower(list[j].Label())
 		})
 	case models.SortByName:
 		// Sort by the name shown in the table, so MAS and Flatpak apps sort by

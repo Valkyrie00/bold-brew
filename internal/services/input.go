@@ -425,7 +425,7 @@ func (s *InputService) handleFilterFlatpaksEvent() {
 	s.handleFilterEvent(FilterFlatpaks)
 }
 
-// handleSortEvent cycles through sort modes (None → Downloads → Name → Type).
+// handleSortEvent cycles through sort modes (Downloads → Name → Type).
 func (s *InputService) handleSortEvent() {
 	newSort := s.appService.CycleSortMode()
 	s.layout.GetNotifier().ShowSuccess(fmt.Sprintf("Sort: %s", newSort))

@@ -141,7 +141,7 @@ See the `examples/` directory for sample Brewfiles: `all.brewfile` (CLI tools, c
 | `c` | Toggle casks |
 | `F` | Toggle formulae |
 | `P` | Toggle Flatpaks (Linux) |
-| `s` | Cycle sort (None → Downloads → Name → Type) |
+| `s` | Cycle sort (Downloads → Name → Type). The list starts sorted by downloads, a Brewfile by name |
 
 ### Package Operations
 

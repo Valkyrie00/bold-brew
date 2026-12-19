@@ -84,6 +84,7 @@ var NewAppService = func() AppServiceInterface {
 		packages:         new([]models.Package),
 		filteredPackages: new([]models.Package),
 		activeFilter:     FilterNone,
+		activeSort:       models.SortByDownloads, // most used first; Brewfile mode sorts by name
 		goos:             runtime.GOOS,
 		goarch:           runtime.GOARCH,
 		brewVersion:      "-",
@@ -106,9 +107,16 @@ var NewAppService = func() AppServiceInterface {
 
 func (s *AppService) GetApp() *tview.Application    { return s.app }
 func (s *AppService) GetLayout() ui.LayoutInterface { return s.layout }
-func (s *AppService) SetBrewfilePath(path string)   { s.brewfilePath = path }
-func (s *AppService) SetBrewfileSource(url string)  { s.brewfileSource = url }
-func (s *AppService) IsBrewfileMode() bool          { return s.brewfilePath != "" }
+
+// SetBrewfilePath turns on Brewfile mode. A Brewfile is a curated list, and its
+// Flatpak, mas and not-yet-loaded tap entries have no download count, so it
+// starts sorted by name.
+func (s *AppService) SetBrewfilePath(path string) {
+	s.brewfilePath = path
+	s.activeSort = models.SortByName
+}
+func (s *AppService) SetBrewfileSource(url string) { s.brewfileSource = url }
+func (s *AppService) IsBrewfileMode() bool         { return s.brewfilePath != "" }
 
 // outputWriter returns a thread-safe writer that streams to the output panel.
 func (s *AppService) outputWriter() *ui.ThreadSafeWriter {
@@ -247,11 +255,7 @@ func (s *AppService) BuildApp() {
 		go s.addFlatpaksToList()
 	}
 
-	// Set initial results based on mode
-	if s.IsBrewfileMode() {
-		*s.filteredPackages = *s.brewfilePackages // Sync filteredPackages
-		s.setResults(s.brewfilePackages, true)    // Show only Brewfile packages
-	} else {
-		s.setResults(s.packages, true) // Show all packages
-	}
+	// Initial results: search() picks the Brewfile or the full list and applies
+	// the sort, so the first screen is already in the default order
+	s.search("", true)
 }

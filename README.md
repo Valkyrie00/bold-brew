@@ -127,7 +127,7 @@ See the `examples/` directory for sample Brewfiles: `all.brewfile` (CLI tools, c
 | `/` | Search packages |
 | `↑/↓` or `j/k` | Navigate list |
 | `Esc` | Back to table; on the table, clears the selection |
-| `?` | Help screen (scroll with `↑/↓`, `j/k`, `PgUp/PgDn`, `Home/End`; any other key closes it) |
+| `?` | Help screen (scroll with `↑/↓`, `j/k`, `PgUp/PgDn`, `Home/End`; any other key or a click closes it, the mouse wheel scrolls) |
 | `q` | Quit |
 
 ### Filters and Sorting
